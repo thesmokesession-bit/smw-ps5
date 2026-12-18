@@ -2,6 +2,9 @@
 
 <img src="ps5/sce_sys/icon0.png" width="180" alt="Super Mario World PS5 port icon">
 
+[![Latest release](https://img.shields.io/github/v/release/thesmokesession-bit/smw-ps5?label=PS5%20build)](https://github.com/thesmokesession-bit/smw-ps5/releases/latest)
+[![License](https://img.shields.io/github/license/thesmokesession-bit/smw-ps5)](LICENSE)
+
 A native, no-emulator port of **Super Mario World** for jailbroken PlayStation 5,
 built from [snesrev/smw](https://github.com/snesrev/smw) (MIT) with the complete
 16:9 widescreen implementation from
@@ -15,6 +18,13 @@ audio/controllers and PS5_Vulkan/RADV's `VK_KHR_display` for video output.
 <p align="center"><b>No game data is included.</b> You need a copy of the US ROM
 you own (SHA-1 <code>6b47bb75d16514b6a476aa0c73a683a2a4c18765</code>) to extract
 the levels/graphics/audio into <code>smw_assets.dat</code>.</p>
+
+## Download
+
+Signed PS5 builds are on the [Releases page](https://github.com/thesmokesession-bit/smw-ps5/releases/latest).
+Releases contain no game data. Each archive contains the `PPSA99451` title
+folder and an `extract/` folder with the Python asset extractor; you supply the
+ROM and make `smw_assets.dat` with the instructions below.
 
 ## What works
 
@@ -129,11 +139,12 @@ scripts/make-release.sh                 # dist-wide/PPSA99451 -> releases/
 scripts/make-release.sh dist/PPSA99451  # the 4:3 title
 ```
 
-The zip contains the signed title, configuration, original icon, README and
-licences. It **never** contains `smw_assets.dat`, a ROM, saves, logs or
-screenshots. The script refuses to finish if it finds any of those. Each user
-must make `smw_assets.dat` from their own ROM using the instructions below
-before the title can run.
+The zip contains the signed title, configuration, original icon, README,
+licences and an `extract/` folder with the matching Python asset extractor.
+It **never** contains `smw_assets.dat`, a ROM, saves, logs or screenshots. The
+script refuses to finish if it finds any of those. Each user must make
+`smw_assets.dat` from their own ROM using the instructions below before the
+title can run.
 
 ## Extract the game data from your own ROM
 
@@ -141,7 +152,16 @@ The two game trees have slightly different asset tables, so use the matching
 script. No ROM is distributed, and after extraction the ROM is not needed at
 runtime.
 
-**Widescreen build:**
+**From a release download:** unzip the release; it contains `PPSA99451/` and
+`extract/`:
+
+```sh
+cd extract
+python3 restool.py -r /path/to/'Super Mario World (USA).sfc'
+cp smw_assets.dat ../PPSA99451/
+```
+
+**From a source checkout, widescreen build:**
 
 ```sh
 cp /path/to/'Super Mario World (USA).sfc' wide/smw.sfc
@@ -149,7 +169,7 @@ cp /path/to/'Super Mario World (USA).sfc' wide/smw.sfc
 # wide/smw_assets.dat is now ready; the build script copies it into dist-wide/PPSA99451/
 ```
 
-**4:3 build:**
+**From a source checkout, 4:3 build:**
 
 ```sh
 cp /path/to/'Super Mario World (USA).sfc' smw/smw.sfc
@@ -161,11 +181,16 @@ The US ROM must be unheadered, 524,288 bytes, SHA-1
 
 ## Install on the PS5
 
-1. Make sure `smw_assets.dat` is in the title folder next to `eboot.bin`.
-2. Copy the whole `PPSA99451` folder to `/data/homebrew/PPSA99451` on the PS5
+1. Download the latest `SuperMarioWorld-PS5-<version>.zip` from
+   [Releases](https://github.com/thesmokesession-bit/smw-ps5/releases/latest)
+   and unzip it (or build the title with the steps above). The release contains
+   one `PPSA99451` folder and an `extract/` folder, but no game data.
+2. Run the extractor as shown above and put `smw_assets.dat` in the
+   `PPSA99451` folder next to `eboot.bin`.
+3. Copy the whole `PPSA99451` folder to `/data/homebrew/PPSA99451` on the PS5
    (ps5upload: upload the folder, then register/launch it; the title id is
    `PPSA99451`, name "Super Mario World").
-3. Launch the title. Logs are written to `smw.log` and `smw_levels.log` in the
+4. Launch the title. Logs are written to `smw.log` and `smw_levels.log` in the
    title folder; saves are in `saves/` beside the title.
 
 The title uses 3840×2160/59.94 Hz (`VK_KHR_display`) on a 60 Hz 4K display.

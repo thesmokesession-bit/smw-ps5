@@ -24,16 +24,23 @@ Files in this folder:
   smw_levels.log       session log (levels/deaths) written beside the title
 
 Install:
-  copy this folder to /data/homebrew/PPSA99451 on the PS5, then launch
-  "Super Mario World" from the home screen (or register it with ps5upload).
-  The PS5 build does not include smw_assets.dat; make it first.
+  The release zip (SuperMarioWorld-PS5-<version>.zip) contains this PPSA99451
+  folder and an extract/ folder with the Python asset extractor. Copy this
+  folder to /data/homebrew/PPSA99451 on the PS5 after making smw_assets.dat,
+  then launch "Super Mario World" from the home screen (or register it with
+  ps5upload). The PS5 build does not include smw_assets.dat; make it first.
 
-The ROM is needed once, on a PC, to make smw_assets.dat:
+The ROM is needed once, on a PC with Python 3, to make smw_assets.dat from
+your own US ROM. From the unzipped release:
+  cd extract
+  python3 restool.py -r /path/to/'Super Mario World (USA).sfc'
+  cp smw_assets.dat ../PPSA99451/
+From a source checkout, the equivalent is:
   cp /path/to/smw.sfc wide/smw.sfc
   (cd wide && python3 assets/restool.py)
   cp wide/smw_assets.dat dist-wide/PPSA99451/smw_assets.dat
 For the US unheadered ROM, SHA-1 6B47BB75D16514B6A476AA0C73A683A2A4C18765.
-No game data is included in the repository or supplied with the title.
+No game data is included in the repository, the release or this title.
 
 Display and configuration:
   - 16:9 widescreen: ExtendedAspectRatio = 71 (398x224). The frame fills a
@@ -48,6 +55,8 @@ Display and configuration:
     press L2 then R2 to load state slot 1. Hold L3 and press DpadUp/DpadDown
     for volume up/down. These are editable under [GamepadMap] in smw.ini.
   - Rumble: a short low pulse when Mario lands, a stronger one when hurt.
+
+Source and releases: https://github.com/thesmokesession-bit/smw-ps5
 
 Credits:
   snesrev/smw (MIT) by snesrev and contributors; the widescreen engine and
