@@ -1,4 +1,4 @@
-Super Mario World - native PS5 port (PPSA99451) - version 1.1.0
+Super Mario World - native PS5 port (PPSA99451) - version 1.1.1
 ================================================================
 
 A native C port of Super Mario World (snesrev/smw) with the wide-snes 16:9
@@ -56,7 +56,7 @@ REQUIREMENTS
 
 FILES IN THIS FOLDER
   eboot.bin            the signed PS5 title
-  sce_sys/param.json   title metadata (title id PPSA99451, version 1.1.0)
+  sce_sys/param.json   title metadata (title id PPSA99451, version 1.1.1)
   sce_sys/icon0.png    home-screen icon
   sce_module/libc.prx  the SDK's libc module
   smw.ini              game configuration
@@ -98,9 +98,12 @@ INSTALL
 CONTROLS
   Standard SNES controls: D-pad move, B jump, A spin jump, Y run/hold item,
   Start pause. The physical mapping is the Controls line in smw.ini:
-    DpadUp, DpadDown, DpadLeft, DpadRight, Back, Start, B, A, Y, X, Lb, Rb
+    DpadUp, DpadDown, DpadLeft, DpadRight, Touchpad, Start, B, A, Y, X, Lb, Rb
   This is the SNES order Up, Down, Left, Right, Select, Start, B, A, Y, X, L,
   R, using SDL controller button names. Change the names to remap the pad.
+  Select defaults to the touchpad click (Touchpad, the fifth entry). Back
+  (Create) is still accepted if you prefer it. An smw.ini carried over from
+  1.1.0 or earlier still says Back until you change that entry.
   Shortcuts:
     Save state slot 1: hold L3 and click R3
     Load state slot 1: hold L2 and pull R2

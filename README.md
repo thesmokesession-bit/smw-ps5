@@ -30,7 +30,7 @@ only game artwork included.</b></p>
 |---|---|
 | Title | Super Mario World (USA) |
 | PS5 title ID | `PPSA99451` |
-| Current release | 1.1.0 |
+| Current release | 1.1.1 |
 | Output | 3840×2160 at 59.94 Hz on a 4K 60 Hz display |
 | Game frame | 398×224, 16:9 widescreen, no stretching |
 | Tested on | Jailbroken PS5, firmware 13.60 |
@@ -126,6 +126,8 @@ only game artwork included.</b></p>
 - SDL2's PS5 game-controller driver is used; the **DualSense is player 1**.
 - The PS5 media remote (`PS5 Remote Control`) is ignored so it does not take
   player 1.
+- **Select:** the SNES Select button is the DualSense touchpad click by default.
+  Create (`Back`) remains available if you prefer it.
 - **Rumble:** a short low-frequency pulse when Mario lands, and a stronger pulse
   when he is hurt. It is driven by the game's own player flags.
 - **Save-state shortcut:** hold L3 and click R3 to save state slot 1.
@@ -217,22 +219,22 @@ contain a `.pkg`; it is a homebrew title folder that you copy to the console.
 
 The latest signed build is attached to the
 [latest release](https://github.com/thesmokesession-bit/smw-ps5/releases/latest).
-At the time of writing it is version 1.1.0.
+At the time of writing it is version 1.1.1.
 
 ### 1. Download and verify
 
 Download both files from the release page:
 
-- `SuperMarioWorld-PS5-1.1.0.zip`
-- `SuperMarioWorld-PS5-1.1.0.zip.sha256`
+- `SuperMarioWorld-PS5-1.1.1.zip`
+- `SuperMarioWorld-PS5-1.1.1.zip.sha256`
 
 Verify the zip (optional but recommended). On macOS:
 
 ```sh
-shasum -a 256 -c SuperMarioWorld-PS5-1.1.0.zip.sha256
+shasum -a 256 -c SuperMarioWorld-PS5-1.1.1.zip.sha256
 ```
 
-On Linux, use `sha256sum -c SuperMarioWorld-PS5-1.1.0.zip.sha256` instead.
+On Linux, use `sha256sum -c SuperMarioWorld-PS5-1.1.1.zip.sha256` instead.
 
 ### 2. Unzip
 
@@ -403,14 +405,18 @@ The physical pad mapping is the `Controls` line under `[GamepadMap]` in
 `smw.ini`. Its order is:
 
 ```text
-DpadUp, DpadDown, DpadLeft, DpadRight, Back, Start, B, A, Y, X, Lb, Rb
+DpadUp, DpadDown, DpadLeft, DpadRight, Touchpad, Start, B, A, Y, X, Lb, Rb
 ```
 
 That corresponds to the SNES order Up, Down, Left, Right, Select, Start, B, A,
 Y, X, L, R. The names are SDL controller button names. Change the entries to
 remap the controller; keep the same number of entries and order. For example,
 swapping the `B` and `A` entries changes which face buttons jump and spin-jump.
-The default mapping is the upstream wide-snes mapping.
+The fifth entry is Select and defaults to `Touchpad`, the DualSense touchpad
+click. `Back` (the Create button) is still accepted if you prefer it. The rest
+of the default mapping is the upstream wide-snes mapping. If you keep an
+`smw.ini` from 1.1.0 or earlier, it still says `Back`; change that entry to
+`Touchpad` to get the new default.
 
 The extra shortcuts are:
 

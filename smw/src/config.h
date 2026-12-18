@@ -107,6 +107,7 @@ enum {
   kGamepadBtn_DpadRight,
   kGamepadBtn_L2,
   kGamepadBtn_R2,
+  kGamepadBtn_Touchpad,
   kGamepadBtn_Count,
 };
 

@@ -904,6 +904,9 @@ static int RemapSdlButton(int button) {
   case SDL_CONTROLLER_BUTTON_X: return kGamepadBtn_X;
   case SDL_CONTROLLER_BUTTON_Y: return kGamepadBtn_Y;
   case SDL_CONTROLLER_BUTTON_BACK: return kGamepadBtn_Back;
+#if defined(__PROSPERO__)
+  case SDL_CONTROLLER_BUTTON_TOUCHPAD: return kGamepadBtn_Touchpad;
+#endif
   case SDL_CONTROLLER_BUTTON_GUIDE: return kGamepadBtn_Guide;
   case SDL_CONTROLLER_BUTTON_START: return kGamepadBtn_Start;
   case SDL_CONTROLLER_BUTTON_LEFTSTICK: return kGamepadBtn_L3;

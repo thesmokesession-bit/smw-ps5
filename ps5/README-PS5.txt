@@ -38,6 +38,8 @@ Audio and controllers:
   - The audio buffer is 512 samples (set AudioSamples = 1024 in smw.ini if it
     crackles on a particular setup).
   - DualSense is player 1; the PS5 media remote is ignored.
+  - Select is the DualSense touchpad click by default (the fifth entry of the
+    Controls line is `Touchpad`).
   - Save/load state shortcut: press L3 then R3 to save slot 1, L2 then R2 to
     load it. Hold L3 and press DpadUp/DpadDown for volume. These are editable
     under [GamepadMap] in smw.ini; the Controls line remaps the pad.

@@ -211,12 +211,12 @@ static int ParseGamepadButtonName(const char **value) {
   const char *s = *value;
   // Longest substring first
   static const char *const kGamepadKeyNames[] = {
-    "Back", "Guide", "Start", "L3", "R3",
+    "Touchpad", "Back", "Guide", "Start", "L3", "R3",
     "L1", "R1", "DpadUp", "DpadDown", "DpadLeft", "DpadRight", "L2", "R2",
     "Lb", "Rb", "A", "B", "X", "Y"
   };
   static const uint8 kGamepadKeyIds[] = {
-    kGamepadBtn_Back, kGamepadBtn_Guide, kGamepadBtn_Start, kGamepadBtn_L3, kGamepadBtn_R3,
+    kGamepadBtn_Touchpad, kGamepadBtn_Back, kGamepadBtn_Guide, kGamepadBtn_Start, kGamepadBtn_L3, kGamepadBtn_R3,
     kGamepadBtn_L1, kGamepadBtn_R1, kGamepadBtn_DpadUp, kGamepadBtn_DpadDown, kGamepadBtn_DpadLeft, kGamepadBtn_DpadRight, kGamepadBtn_L2, kGamepadBtn_R2,
     kGamepadBtn_L1, kGamepadBtn_R1, kGamepadBtn_A, kGamepadBtn_B, kGamepadBtn_X, kGamepadBtn_Y,
   };
@@ -231,7 +231,12 @@ static int ParseGamepadButtonName(const char **value) {
 }
 
 static const uint8 kDefaultGamepadCmds[] = {
-  kGamepadBtn_DpadUp, kGamepadBtn_DpadDown, kGamepadBtn_DpadLeft, kGamepadBtn_DpadRight, kGamepadBtn_Back, kGamepadBtn_Start,
+  kGamepadBtn_DpadUp, kGamepadBtn_DpadDown, kGamepadBtn_DpadLeft, kGamepadBtn_DpadRight,
+#if defined(__PROSPERO__)
+  kGamepadBtn_Touchpad, kGamepadBtn_Start,
+#else
+  kGamepadBtn_Back, kGamepadBtn_Start,
+#endif
   kGamepadBtn_B, kGamepadBtn_A, kGamepadBtn_Y, kGamepadBtn_X, kGamepadBtn_L1, kGamepadBtn_R1,
 };
 
