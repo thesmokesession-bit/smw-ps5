@@ -69,5 +69,12 @@ cp -f "$port/smw.ini" "$d/smw.ini"
 [ -f "$port/sce_sys/icon0.png" ] && cp -f "$port/sce_sys/icon0.png" "$d/sce_sys/icon0.png"
 [ -f "$root/smw_assets.dat" ] && cp -f "$root/smw_assets.dat" "$d/smw_assets.dat"
 [ -f "$port/README-PS5.txt" ] && cp -f "$port/README-PS5.txt" "$d/README.txt"
+mkdir -p "$d/licenses"
+cp -f "$workspace/LICENSE" "$d/licenses/LICENSE-project-MIT.txt"
+cp -f "$workspace/THIRD_PARTY_NOTICES.md" "$d/licenses/THIRD_PARTY_NOTICES.md"
+cp -f "$port"/LICENSES/* "$d/licenses/" 2>/dev/null || true
+[ -f "$root/LICENSE.txt" ] && cp -f "$root/LICENSE.txt" "$d/licenses/GAME-LICENSE.txt"
+[ -f "$root/THIRD_PARTY_NOTICES.md" ] && cp -f "$root/THIRD_PARTY_NOTICES.md" "$d/licenses/GAME-THIRD-PARTY_NOTICES.md"
+
 echo "dist: $d"
 ls -la "$d"

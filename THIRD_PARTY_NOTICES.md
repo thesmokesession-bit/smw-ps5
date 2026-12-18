@@ -50,6 +50,10 @@ texts are included where they are redistributed with compiled titles.
   console.
 - **ps5-native-tool** and the SDK toolchain from PS5_Vulkan — used to convert
   and sign the ELF; not included here.
+- The build image recipe in `docker/` follows the **Perfect Eye** PS5 build
+  stack (github.com/thesmokesession-bit/perfect-eye, docker/ and build.sh) and
+  the Crimson Skies PS5 build environment; it only fetches and builds the
+  public tools above.
 
 ## Game content
 

@@ -17,32 +17,40 @@ Files in this folder:
   sce_sys/param.json   title metadata (title id PPSA99451)
   sce_sys/icon0.png    home-screen icon
   sce_module/libc.prx  the SDK's libc module
-  smw.ini              game configuration (ExtendedAspectRatio = 71 for 16:9)
+  smw.ini              game configuration
   smw_assets.dat       REQUIRED: extracted from your own US SMW ROM
+  licenses/            licence texts for this title
   smw.log              the title's log (written on the console)
   smw_levels.log       session log (levels/deaths) written beside the title
 
 Install:
   copy this folder to /data/homebrew/PPSA99451 on the PS5, then launch
   "Super Mario World" from the home screen (or register it with ps5upload).
+  The PS5 build does not include smw_assets.dat; make it first.
 
-The ROM is needed once, on the build machine, to make smw_assets.dat:
-  python3 assets/restool.py      (in the wide/ source tree, with smw.sfc there)
+The ROM is needed once, on a PC, to make smw_assets.dat:
+  cp /path/to/smw.sfc wide/smw.sfc
+  (cd wide && python3 assets/restool.py)
+  cp wide/smw_assets.dat dist-wide/PPSA99451/smw_assets.dat
 For the US unheadered ROM, SHA-1 6B47BB75D16514B6A476AA0C73A683A2A4C18765.
 No game data is included in the repository or supplied with the title.
 
-Display:
-  VK_KHR_display at 3840x2160, the highest refresh the console offers (59.94
-  Hz on a 60 Hz TV). The 398x224 frame is scaled uniformly to fill a 16:9
-  screen: no stretching and no side bars. Set ExtendedAspectRatio = 0 in
-  smw.ini for the original 4:3 picture (then the 256x224 area is pillarboxed).
-
-Controllers:
-  The DualSense is player 1. The PS5 media remote ("PS5 Remote Control") is
-  ignored. EnableGamepad1/2 = true in smw.ini.
+Display and configuration:
+  - 16:9 widescreen: ExtendedAspectRatio = 71 (398x224). The frame fills a
+    16:9 TV at 4K/60 (the console offers 59.94 Hz; the target TV is 60 Hz).
+  - 4:3: ExtendedAspectRatio = 0, or hold L1+R1 while launching to flip the
+    aspect for that run (16:9 <-> 4:3). The saved setting does not change.
+  - Audio buffer is 512 samples (lower latency than the upstream 1024). If a
+    particular PS5/audio setup crackles, set AudioSamples = 1024 in smw.ini.
+  - DualSense is player 1; the PS5 media remote ("PS5 Remote Control") is
+    ignored. EnableGamepad1/2 = true.
+  - Save/load state shortcut: press down L3 then R3 to save state slot 1;
+    press L2 then R2 to load state slot 1. Hold L3 and press DpadUp/DpadDown
+    for volume up/down. These are editable under [GamepadMap] in smw.ini.
+  - Rumble: a short low pulse when Mario lands, a stronger one when hurt.
 
 Credits:
   snesrev/smw (MIT) by snesrev and contributors; the widescreen engine and
   game changes by Wiredlainn's wide-snes-NX, based on Vitor Vilela's
   Super Mario World Widescreen; PS5 platform layer and Vulkan presenter
-  from this project. See the wide/ source tree for the full notices.
+  from this project. See licenses/ for the full notices.

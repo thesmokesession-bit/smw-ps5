@@ -27,3 +27,6 @@ __pycache__/
 *.pyc
 
 dist/
+
+# release archives
+releases/

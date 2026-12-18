@@ -28,7 +28,15 @@ the levels/graphics/audio into <code>smw_assets.dat</code>.</p>
   emulation in the loop and no overlaid shader stack.
 - **Audio and controllers.** SDL2's PS5 drivers. The DualSense is assigned to
   player 1; the PS5 media remote is ignored. Button mapping and controller
-  options are in `smw.ini`.
+  options are in `smw.ini`. The mix buffer is 512 samples for lower latency
+  (the upstream default is 2048; 1024 is the fallback if a setup crackles).
+- **Controller rumble.** A short low pulse when Mario lands and a stronger one
+  when he is hurt, driven by the game's player flags.
+- **Save-state and volume shortcuts.** L3+R3 saves state slot 1, L2+R2 loads it,
+  and holding L3 while pressing D-pad Up/Down changes the volume. All are
+  ordinary `smw.ini` gamepad mappings and can be remapped there.
+- **Aspect toggle at launch.** Hold L1+R1 while the title starts to flip between
+  16:9 and 4:3 for that run; the saved `ExtendedAspectRatio` value is untouched.
 - **Saves.** Original 2 KB SRAM saves (`saves/smw.srm`), plus the extra
   per-save player data used by wide-snes-NX (`saves/smw_players.bin`).
 - **Widescreen engine extras** from wide-snes-NX: 22 sprite slots (original 12)
@@ -36,7 +44,7 @@ the levels/graphics/audio into <code>smw_assets.dat</code>.</p>
   and separate Luigi graphics are supported if you provide the optional files.
 - **4:3 fallback.** The earlier snesrev/smw port is kept in `smw/` and builds as
   a separate title folder. The wide build can also be switched to 4:3 with
-  `ExtendedAspectRatio = 0` in `smw.ini`.
+  `ExtendedAspectRatio = 0` in `smw.ini` or the L1+R1 launch combo.
 
 Tested on a jailbroken PS5 (firmware 13.60): 4K/60 at a 398×224 frame, DualSense,
 audio and saving were confirmed. The target display is 60 Hz, so 120 Hz is not
@@ -49,13 +57,15 @@ implemented or claimed.
 | `wide/` | wide-snes-NX game source with the PS5 changes applied |
 | `smw/` | snesrev/smw game source with the PS5 changes applied (4:3 build) |
 | `ps5/` | PS5 platform layer: POSIX shims, logging, Vulkan 2D presenter, SDK link recipe, build scripts, title metadata and icon |
+| `docker/` | Recipe for the reproducible PS5 build image (`rush2-ps5-build`) |
+| `scripts/make-release.sh` | Builds a release zip with the signed title but without game data |
 | `patches/wide-ps5.patch`, `patches/smw-ps5.patch` | The PS5-specific source changes against the upstream game trees |
 | `ps5/LICENSES/`, `THIRD_PARTY_NOTICES.md` | Third-party licence texts and credits |
 
 No ROMs, extracted graphics/audio, screenshots, signed titles or save files are
 tracked. The screenshots and Switch artwork from upstream are deliberately
-excluded; the PS5 icon in this repository is original artwork. The title-screen
-icon used on the developer's PS5 was made from their own ROM and is not
+excluded; the PS5 icon in this repository is original artwork. The tile icon
+used on the developer's PS5 is game artwork taken from their own ROM and is not
 published here.
 
 ## Build requirements
@@ -70,13 +80,14 @@ published here.
     RADV release archive, `ps5-native-tool`, `runtime/libc.prx`)
   - `PACBREW=/opt/pacbrew/user/homebrew` (PacBrew v0.40.2, SDL2 2.30.12)
   - Docker: `rush2-ps5-build` (build it with
-    `docker build -t rush2-ps5-build <ps5-build-image>`).
+    `docker build --build-arg JOBS=3 -t rush2-ps5-build docker/`; see
+    `docker/README.md`).
 
-  The build image itself is not part of this repository. It is the standard
-  PS5 Vulkan/SDL homebrew stack built from
-  [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) and
-  [PacBrew](https://github.com/ps5-payload-dev/pacbrew-repo); the build scripts
-  here are adapted from the Crimson Skies / PS5_Burnout3 link scripts.
+  The image recipe is in `docker/`. It is the standard PS5 Vulkan/SDL homebrew
+  stack built from [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) and
+  [PacBrew](https://github.com/ps5-payload-dev/pacbrew-repo), adapted from the
+  Crimson Skies / Perfect Eye build recipe; the link scripts here are adapted
+  from the Crimson Skies / PS5_Burnout3 projects.
 
 - A jailbroken PS5 to run the signed title (`kstuff` + ShadowMountPlus or an
   equivalent loader) and ps5upload/elfldr, or any tool that can copy the title
@@ -87,6 +98,9 @@ published here.
 From the repository root on a machine with Docker:
 
 ```sh
+# once: build the PS5 environment image
+docker build --build-arg JOBS=3 -t rush2-ps5-build docker/
+
 # 16:9 widescreen build (the current target)
 docker run --rm -v "$PWD:$PWD" -w "$PWD" rush2-ps5-build bash ps5/build-wide.sh
 
@@ -100,12 +114,26 @@ Outputs:
 - `dist/PPSA99451/` — 4:3 title folder
 
 Each folder contains a signed `eboot.bin`, `sce_sys/param.json`,
-`sce_sys/icon0.png`, `sce_module/libc.prx`, `smw.ini`, a README, and
-`smw_assets.dat` if that build's asset file was generated.
+`sce_sys/icon0.png`, `sce_module/libc.prx`, `smw.ini`, a README and a
+`licenses/` folder, and `smw_assets.dat` if that build's asset file was
+generated.
 
 The build scripts compile the game for x86-64 with `prospero-clang`, link it
 against RADV/SDK/PacBrew through `ps5/link-smw.sh`, convert/sign the ELF with
 `ps5-native-tool`, and lay out the title folder.
+
+## Make a release zip without game data
+
+```sh
+scripts/make-release.sh                 # dist-wide/PPSA99451 -> releases/
+scripts/make-release.sh dist/PPSA99451  # the 4:3 title
+```
+
+The zip contains the signed title, configuration, original icon, README and
+licences. It **never** contains `smw_assets.dat`, a ROM, saves, logs or
+screenshots. The script refuses to finish if it finds any of those. Each user
+must make `smw_assets.dat` from their own ROM using the instructions below
+before the title can run.
 
 ## Extract the game data from your own ROM
 
@@ -148,16 +176,25 @@ The DualSense is player 1; the media remote is filtered out.
 `smw.ini` is the normal game configuration. The settings that matter here:
 
 - `[Graphics] ExtendedAspectRatio = 71` — 16:9 (71 extra pixels each side,
-  398×224). Set `0` for the original 256×224 4:3 picture.
+  398×224). Set `0` for the original 256×224 4:3 picture. Holding L1+R1 while
+  the title launches flips the aspect for that run without editing the file.
 - `[Graphics] NoSpriteLimits = 1` — needed by the wide-snes sprite range.
-- `[GamepadMap] EnableGamepad1 = true`, `EnableGamepad2 = true`; the
-  `Controls` line maps buttons to the SNES pad.
+- `[GamepadMap] EnableGamepad1 = true`, `EnableGamepad2 = true`; the `Controls`
+  line maps buttons to the SNES pad. Change any button name there to remap the
+  controller.
+- `[GamepadMap] Save = L3+R3`, `Load = L2+R2`, `VolumeUp = L3+DpadUp`,
+  `VolumeDown = L3+DpadDown` — the default save-state/volume shortcuts. The
+  button named last in a `+` combo is the trigger; for example save by holding
+  L3 and then pressing R3. Save/load target state slot 1.
 - `[General] DisableFrameDelay = 1` — the Vulkan FIFO present paces the frame.
-- `[Sound] AudioSamples` — lower it to 512 for less audio latency if the audio
-  device handles it.
+- `[Sound] AudioSamples = 512` — the low-latency buffer. Set it to 1024 (or the
+  upstream default 2048) if audio crackles on a particular setup.
 
 ## Status and known limitations
 
+- The 512-sample audio path, rumble, save/load shortcuts and L1+R1 aspect combo
+  are part of the PS5 wide build. The original 4:3 fallback tree is kept at its
+  earlier feature level.
 - **4K/60 is the target.** The development display is 60 Hz; the console only
   offers 59.94 Hz modes to this title. A 120 Hz mode would need a 120 Hz display
   and presentation interpolation; it is not implemented.
@@ -183,7 +220,8 @@ The DualSense is player 1; the media remote is filtered out.
   install/title handling and Vulkan-loader shim structure come from it.
 - **PS5_Burnout3** (griches, GPL-3.0) and **PS5_Vulkan** (mihawk-99,
   GPL-3.0-or-later): the PS5 build stack and RADV link recipe that the build
-  scripts follow. **PacBrew SDL2** (zlib) supplies SDL2 for the console.
+  scripts follow. **PacBrew SDL2** (zlib) supplies SDL2 for the console, and the
+  `docker/` recipe follows the Perfect Eye PS5 build stack.
 - The PS5 payload SDK's platform layer is GPL-3.0. The source in this
   repository is MIT (or the upstream MIT licence noted above), but a **compiled
   title links the GPL-3.0 platform layer and RADV, so distribute built titles

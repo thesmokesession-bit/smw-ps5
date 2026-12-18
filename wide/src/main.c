@@ -645,6 +645,60 @@ void MkDir(const char *s) {
 #endif
 }
 
+#ifdef __PROSPERO__
+/* Hold L1+R1 while the title starts to flip the aspect ratio for this run
+ * (16:9 <-> 4:3).  The saved value in smw.ini is not changed. */
+static int Ps5BootAspectFlipHeld(void) {
+  int held = 0;
+  for (int attempt = 0; attempt < 12 && !held; attempt++) {
+    SDL_GameControllerUpdate();
+    int n = SDL_NumJoysticks();
+    for (int i = 0; i < n && !held; i++) {
+      if (!SDL_IsGameController(i)) continue;
+      SDL_GameController *c = SDL_GameControllerOpen(i);
+      if (!c) continue;
+      const char *name = SDL_GameControllerName(c);
+      if (name && strstr(name, "Remote Control")) { SDL_GameControllerClose(c); continue; }
+      if (SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_LEFTSHOULDER) &&
+          SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER))
+        held = 1;
+      SDL_GameControllerClose(c);
+    }
+    if (!held) SDL_Delay(16);
+  }
+  return held;
+}
+
+static void Ps5Rumble(Uint16 low, Uint16 high, Uint32 ms) {
+  if (g_gamepad[0].joystick_id < 0) return;
+  SDL_GameController *c = SDL_GameControllerFromInstanceID(g_gamepad[0].joystick_id);
+  if (c) SDL_GameControllerRumble(c, low, high, ms);
+}
+
+/* A small, original-feel rumble layer: a short low pulse on landing, a stronger
+ * one when Mario is hurt.  Driven by the game's own player flags, so it only
+ * fires during a level.  Rumble is a PS5 build addition; the game's logic and
+ * timing are untouched. */
+static void Ps5UpdateRumble(void) {
+  static uint8 prev_ground, prev_air, prev_hurt;
+  static int have_prev;
+  uint8 gm = g_ram[0x100];
+  if (gm < 0x10 || gm > 0x14) { have_prev = 0; return; }
+  uint8 ground = g_ram[0x13EF];  /* player_on_ground_flag */
+  uint8 air = g_ram[0x72];       /* player_in_air_flag */
+  uint8 hurt = g_ram[0x1497];    /* timer_player_hurt */
+  if (!have_prev) {
+    prev_ground = ground; prev_air = air; prev_hurt = hurt; have_prev = 1;
+    return;
+  }
+  if (!prev_ground && ground && prev_air)
+    Ps5Rumble(0x3000, 0x1800, 80);
+  if (!prev_hurt && hurt)
+    Ps5Rumble(0x7000, 0x5000, 220);
+  prev_ground = ground; prev_air = air; prev_hurt = hurt;
+}
+#endif
+
 #undef main
 int main(int argc, char** argv) {
 #ifdef __SWITCH__
@@ -686,17 +740,6 @@ int main(int argc, char** argv) {
   printf("T: assets loaded\n");
 
   g_gamepad[0].joystick_id = g_gamepad[1].joystick_id = -1;
-  g_ws_extra = g_config.extended_aspect_ratio;
-  WsPatchTables();
-  WsPatchOverworldData();
-  WsWatchdogStart();
-  g_snes_width = (g_config.extended_aspect_ratio * 2 + 256);
-  g_snes_height = 224;// (g_config.extend_y ? 240 : 224);
-  g_ppu_render_flags = g_config.new_renderer * kPpuRenderFlags_NewRenderer |
-    //    g_config.enhanced_mode7 * kPpuRenderFlags_4x4Mode7 |
-    g_config.extend_y * kPpuRenderFlags_Height240 |
-    g_config.no_sprite_limits * kPpuRenderFlags_NoSpriteLimits;
-  g_ppu_no_sprite_limit = g_config.no_sprite_limits;
 
   if (g_config.fullscreen == 1)
     g_win_flags ^= SDL_WINDOW_FULLSCREEN_DESKTOP;
@@ -731,6 +774,24 @@ int main(int argc, char** argv) {
   }
 
   printf("T: SDL_Init ok\n");
+#ifdef __PROSPERO__
+  if (Ps5BootAspectFlipHeld())
+    g_config.extended_aspect_ratio = g_config.extended_aspect_ratio ? 0 : 71;
+  fprintf(stderr, "[SMW] boot aspect: %s (Extra=%u)\n",
+          g_config.extended_aspect_ratio ? "16:9" : "4:3",
+          (unsigned)g_config.extended_aspect_ratio);
+#endif
+  g_ws_extra = g_config.extended_aspect_ratio;
+  WsPatchTables();
+  WsPatchOverworldData();
+  WsWatchdogStart();
+  g_snes_width = (g_config.extended_aspect_ratio * 2 + 256);
+  g_snes_height = 224;// (g_config.extend_y ? 240 : 224);
+  g_ppu_render_flags = g_config.new_renderer * kPpuRenderFlags_NewRenderer |
+    //    g_config.enhanced_mode7 * kPpuRenderFlags_4x4Mode7 |
+    g_config.extend_y * kPpuRenderFlags_Height240 |
+    g_config.no_sprite_limits * kPpuRenderFlags_NoSpriteLimits;
+  g_ppu_no_sprite_limit = g_config.no_sprite_limits;
   bool custom_size = g_config.window_width != 0 && g_config.window_height != 0;
   int window_width = custom_size ? g_config.window_width : g_current_window_scale * g_snes_width;
   int window_height = custom_size ? g_config.window_height : g_current_window_scale * g_snes_height;
@@ -946,6 +1007,9 @@ error_reading:;
     WarpPreFrame();
     LuigiPreFrame();
     uint8 is_replay = RtlRunFrame(inputs | GetActiveControllers());
+#ifdef __PROSPERO__
+    Ps5UpdateRumble();
+#endif
 
     frameCtr++;
     WsWatchSprites();
@@ -1230,8 +1294,13 @@ static void HandleGamepadInput(GamepadInfo *gi, int button, bool pressed) {
   gi->modifiers ^= 1 << button;
   if (pressed)
     gi->last_cmd[button] = FindCmdForGamepadButton(button + gi->index * kGamepadBtn_Count, gi->modifiers);
-  if (gi->last_cmd[button] != 0)
-    HandleCommand(gi->last_cmd[button], pressed);
+  if (gi->last_cmd[button] != 0) {
+    uint32 cmd = gi->last_cmd[button];
+    if (pressed && ((cmd >= kKeys_Load && cmd <= kKeys_Save_Last) ||
+                    cmd == kKeys_VolumeUp || cmd == kKeys_VolumeDown))
+      fprintf(stderr, "[SMW] gamepad command %u\n", cmd);
+    HandleCommand(cmd, pressed);
+  }
 }
 
 static void HandleVolumeAdjustment(int volume_adjustment) {
