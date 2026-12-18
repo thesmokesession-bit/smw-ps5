@@ -443,6 +443,8 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
       return ParseBool(value, &g_config.display_perf_title);
     } else if (StringEqualsNoCase(key, "DisableFrameDelay")) {
       return ParseBool(value, &g_config.disable_frame_delay);
+    } else if (StringEqualsNoCase(key, "DisableUpdateCheck")) {
+      return ParseBool(value, &g_config.disable_update_check);
     }
   } else if (section == 4) {
   }

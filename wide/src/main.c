@@ -29,6 +29,7 @@
 #ifdef __PROSPERO__
 #include "vk_present.h"
 #include "rom_extract.h"
+#include "ps5_update.h"
 #endif
 #ifdef __SWITCH__
 #include "switch_impl.h"
@@ -903,6 +904,11 @@ error_reading:;
 
   if (g_config.autosave)
     HandleCommand(kKeys_Load + 0, true);
+
+#ifdef __PROSPERO__
+  if (!g_config.disable_update_check)
+    ps5_update_start();
+#endif
 
   bool running = true;
   uint32 lastTick = SDL_GetTicks();

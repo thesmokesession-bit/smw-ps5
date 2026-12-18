@@ -29,12 +29,21 @@ stub libSceAgcDriver vendor/ps5/sdk/stubs/agc_driver_canary_link_stub.c
 source "$root/tools/radv-link.sh"
 radv_link_recipe "$root" "$sdk_root" "$archive" || exit 2
 
+# The updater resolves names through the console's resolver and works around its
+# refusal of close-on-exec on a socket (as Frequency's PS5 updater does).
+for i in "${!radv_link_flags[@]}"; do
+    case ${radv_link_flags[$i]} in
+    --defsym=getaddrinfo=*) radv_link_flags[$i]=--defsym=getaddrinfo=smw_ps5_getaddrinfo ;;
+    --defsym=freeaddrinfo=*) radv_link_flags[$i]=--defsym=freeaddrinfo=smw_ps5_freeaddrinfo ;;
+    esac
+done
+
 wraps=(--wrap=getenv --wrap=setenv --wrap=putenv --wrap=unsetenv
        --wrap=getcwd --wrap=chdir --wrap=access --wrap=realpath --wrap=readlink
        --wrap=pathconf --wrap=system --wrap=opendir --wrap=readdir --wrap=closedir
        --wrap=sceKernelDebugOutText --wrap=_Exit --wrap=abort --wrap=__assert
        --wrap=open --wrap=_open --wrap=ioctl --wrap=lstat --wrap=memfd_create
-       --wrap=clock_gettime)
+       --wrap=clock_gettime --wrap=fcntl)
 
 "$sdk_root/bin/prospero-lld" "${radv_linker_script[@]}" --eh-frame-hdr \
     "${radv_link_flags[@]}" "${wraps[@]}" \

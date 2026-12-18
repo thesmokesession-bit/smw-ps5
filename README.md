@@ -30,18 +30,20 @@ only game artwork included.</b></p>
 |---|---|
 | Title | Super Mario World (USA) |
 | PS5 title ID | `PPSA99451` |
-| Current release | 1.1.1 |
+| Current release | 1.2.0 |
 | Output | 3840×2160 at 59.94 Hz on a 4K 60 Hz display |
 | Game frame | 398×224, 16:9 widescreen, no stretching |
 | Tested on | Jailbroken PS5, firmware 13.60 |
 | Game data | Not included — bring your own US ROM |
 | Asset build | Automatic on the PS5 from `PPSA99451/rom/` |
+| Auto-updates | Signed GitHub releases, checked at each start |
 
 ## Contents
 
 - [Features](#features)
 - [Requirements](#requirements)
 - [Install from a release](#install-from-a-release)
+- [Auto-updates](#auto-updates)
 - [Manual asset extraction (optional)](#manual-asset-extraction-optional)
 - [Controls and configuration](#controls-and-configuration)
 - [Saves, logs and updates](#saves-logs-and-updates)
@@ -166,6 +168,25 @@ only game artwork included.</b></p>
   the wide build's newer features. Its asset extraction still has to be done
   on a PC with the Python tool.
 
+### Signed GitHub auto-updates
+
+- At each start the title asks GitHub for its latest published release. If the
+  tag is newer than the running build, it downloads that release's ZIP and
+  `.zip.sig` in the background.
+- The ZIP must carry a valid **Ed25519 signature** from the update key (`docs/smw-update-key.pub`).
+  The private key is not in the repository. A stolen GitHub account cannot
+  install code without it.
+- After verification, the title replaces its program, metadata, icon, README,
+  licences and CA bundle. It deliberately preserves `smw.ini`, `rom/`,
+  `saves/`, `smw_assets.dat` and logs. The new `eboot.bin` goes in last.
+- The running game is not interrupted or relaunched. A PS5 notification says
+  the update is ready; the new version runs the next time the title starts.
+- Set `[General] DisableUpdateCheck = 1` in `smw.ini` to turn the check off.
+- Version 1.2.0 is the first build with the updater. Existing 1.1.1 or older
+  installs must install 1.2.0 once by hand; from then on releases update
+  automatically. Only GitHub releases that attach both the ZIP and `.zip.sig`
+  are offered.
+
 ### Packaging and game data
 
 - The signed title, home-screen icon, title metadata, PS5 platform layer, build
@@ -195,6 +216,8 @@ only game artwork included.</b></p>
   for testing.
 - A 4K/60 Hz display for the target mode; 1440p and 1080p modes are also
   offered by the presenter if the display does not offer 4K.
+- Internet access for the update check (optional; the game still starts and
+  runs when offline).
 
 **Your game data**
 
@@ -219,22 +242,27 @@ contain a `.pkg`; it is a homebrew title folder that you copy to the console.
 
 The latest signed build is attached to the
 [latest release](https://github.com/thesmokesession-bit/smw-ps5/releases/latest).
-At the time of writing it is version 1.1.1.
+At the time of writing it is version 1.2.0.
 
 ### 1. Download and verify
 
-Download both files from the release page:
+Download these files from the release page:
 
-- `SuperMarioWorld-PS5-1.1.1.zip`
-- `SuperMarioWorld-PS5-1.1.1.zip.sha256`
+- `SuperMarioWorld-PS5-1.2.0.zip`
+- `SuperMarioWorld-PS5-1.2.0.zip.sha256`
+- `SuperMarioWorld-PS5-1.2.0.zip.sig` — the Ed25519 signature the auto-updater
+  uses (you can verify it too; it is not needed for a manual install)
+
+A manual install only needs the ZIP. The `.zip.sig` asset must be attached to
+every release for the updater to accept it.
 
 Verify the zip (optional but recommended). On macOS:
 
 ```sh
-shasum -a 256 -c SuperMarioWorld-PS5-1.1.1.zip.sha256
+shasum -a 256 -c SuperMarioWorld-PS5-1.2.0.zip.sha256
 ```
 
-On Linux, use `sha256sum -c SuperMarioWorld-PS5-1.1.1.zip.sha256` instead.
+On Linux, use `sha256sum -c SuperMarioWorld-PS5-1.2.0.zip.sha256` instead.
 
 ### 2. Unzip
 
@@ -245,9 +273,9 @@ folder:
 PPSA99451/     the PS5 title folder
 ```
 
-Inside you will find `eboot.bin`, `smw.ini`, `sce_sys/`, `sce_module/`,
-`licenses/`, `README.txt` and a `rom/README.txt` placeholder. There is no
-`smw_assets.dat` and no `extract/` folder in the release.
+Inside you will find `eboot.bin`, `cacert.pem`, `smw.ini`, `sce_sys/`,
+`sce_module/`, `licenses/`, `README.txt` and a `rom/README.txt` placeholder.
+There is no `smw_assets.dat` and no `extract/` folder in the release.
 
 Do not rename `PPSA99451`; it must match the title ID.
 
@@ -331,14 +359,22 @@ logs the reason. Put your US ROM in `rom/` and launch again.
 
 ### 6. Updates
 
-When a newer release is available, replace the title files but preserve:
+Version 1.2.0 and later update themselves. At each start the title checks the
+latest published GitHub release; if it is newer, it downloads the release ZIP
+and its `.zip.sig`, verifies the Ed25519 signature, and installs the title for
+the next start. `smw.ini`, `rom/`, `saves/`, `smw_assets.dat` and logs are
+preserved. A PS5 notification tells you when the new version is ready; close
+and start the title again to use it. Updates are not applied to the running
+game.
 
-- `rom/` (your ROM, so the title can rebuild assets);
-- `saves/` (your saves and save states).
-
+If you are upgrading from 1.1.1 or earlier, install 1.2.0 once by hand: replace
+the title files, preserving `rom/`, `saves/`, and preferably your `smw.ini`.
 The release does not include `smw_assets.dat`; if it is absent after an
 update, the title rebuilds it from your ROM on the next launch. Back up
 `saves/` first.
+
+To turn the automatic check off, set `DisableUpdateCheck = 1` under `[General]`
+in `smw.ini`.
 
 To uninstall, remove `/data/homebrew/PPSA99451` with your loader/FTP client.
 Back up `saves/` first if you may return to the game. Save data is inside the
@@ -348,6 +384,70 @@ The home-screen tile uses `sce_sys/icon0.png` (512×512 PNG). The repository and
 release include the project's icon; to use a different one, replace that file
 and re-register the title. If the tile icon is stale after replacing the title
 folder, re-register/refresh the homebrew list.
+
+## Auto-updates
+
+The title contains a signed GitHub updater. Unless `DisableUpdateCheck = 1` is
+set in `smw.ini`, a background thread starts once at each launch and asks
+`api.github.com` for the latest published release of
+`thesmokesession-bit/smw-ps5`. The running game is never blocked by this; if
+there is no network, the title simply keeps playing the installed version.
+
+If the latest release is newer than the running build, the updater:
+
+1. downloads the release's `SuperMarioWorld-PS5-<version>.zip` and its
+   `SuperMarioWorld-PS5-<version>.zip.sig` from the GitHub release;
+2. verifies the Ed25519 signature over the ZIP's SHA-256 digest using the
+   public key embedded in the title;
+3. unpacks the ZIP (it must have a `PPSA99451/` top folder) and checks that it
+   contains the title's `eboot.bin` and `sce_sys/param.json`;
+4. replaces the title's program, `sce_sys/`, `sce_module/`, `README.txt`,
+   licences, `cacert.pem` and icon, leaving `eboot.bin` until last; and
+5. sends a PS5 notification that the update is ready.
+
+The updater preserves `smw.ini` (your settings), `rom/`, `saves/`,
+`smw_assets.dat`, and logs. Unknown files in the title folder are also left
+alone. Since `smw.ini` is preserved, a new release that changes a default
+setting will not change an existing install's setting automatically; read its
+release notes and edit `smw.ini` if you want the new default. A new version
+runs the next time the title is started; the currently running game is not
+restarted.
+
+**Signing key.** Releases are signed with an Ed25519 key whose private half is
+kept off GitHub. The matching public key is also in
+[`docs/smw-update-key.pub`](docs/smw-update-key.pub):
+
+```text
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAUvkR94J9TPdUx9prcZYPYow2BxLF/0lKtZOmOgYFMkI=
+-----END PUBLIC KEY-----
+```
+
+The signature is over the ZIP's SHA-256 digest, not over the text of the ZIP.
+You can check a downloaded release yourself (the `.zip.sig` file is attached to
+the release; the `.sha256` file is for a quick checksum):
+
+```sh
+openssl dgst -sha256 -binary SuperMarioWorld-PS5-1.2.0.zip > update.sha256
+openssl pkeyutl -verify -pubin -inkey docs/smw-update-key.pub -rawin \
+  -in update.sha256 -sigfile SuperMarioWorld-PS5-1.2.0.zip.sig
+```
+
+A wrong or missing signature is refused; the installed title is left alone.
+
+**First use.** Version 1.2.0 is the first release containing this updater.
+Anyone on 1.1.1 or earlier must install 1.2.0 manually once. Version 1.2.0 and
+later check for updates on every start. Only a published GitHub **release**
+with the ZIP and its `.sig` attached is an update; a commit or a tag without
+such a release does nothing. Release notes for a new version are on the GitHub
+release page.
+
+**Disabling it.** Set `DisableUpdateCheck = 1` under `[General]` in `smw.ini`
+(or set the `SMW_UPDATE` environment variable to `0`). The check contacts
+`api.github.com`; it does not request a token and sends no player data. The
+public updater network code uses the console's resolver, libcurl and OpenSSL.
+The build-time `SMW_UPDATE_REPO` and runtime `SMW_UPDATE_REPO` override are
+developer options for forks and tests.
 
 ## Manual asset extraction (optional)
 
@@ -472,6 +572,16 @@ DisableFrameDelay = 1
 The Vulkan FIFO present paces the frame at the display's 59.94 Hz. There is no
 separate in-game settings menu; edit `smw.ini` and relaunch.
 
+### Updates
+
+```ini
+[General]
+DisableUpdateCheck = 0
+```
+
+Set `DisableUpdateCheck = 1` to stop the automatic GitHub update check. The
+setting is read at startup; see [Auto-updates](#auto-updates).
+
 ## Saves, logs and updates
 
 - **Saves:** `/data/homebrew/PPSA99451/saves/`.
@@ -486,9 +596,13 @@ separate in-game settings menu; edit `smw.ini` and relaunch.
 - **Diagnostic snapshots:** The upstream snesrev self-check may write
   `saves/smw-bug-*.sav` if it sees a native/reference divergence. Those are
   diagnostics, not the normal save; `saves/smw.srm` is the game save.
-- **Updates:** Replace the title files, keep `rom/`, `saves/` and optionally
-  `smw_assets.dat`. If `smw_assets.dat` is absent, the title rebuilds it from
-  the ROM on the next launch. Back up `saves/` first.
+- **Updates:** Version 1.2.0 and later check GitHub at each start, verify the
+  release's signed ZIP, and install it for the next start. `smw.ini`, `rom/`,
+  `saves/`, `smw_assets.dat` and logs are preserved. To turn the check off, set
+  `DisableUpdateCheck = 1`; see [Auto-updates](#auto-updates). To update
+  manually instead, replace the title files while keeping `rom/`, `saves/` and
+  your `smw.ini`. If `smw_assets.dat` is absent, the title rebuilds it from the
+  ROM on the next launch. Back up `saves/` first.
 - **Rebuilding assets:** Delete `smw_assets.dat` and launch. The title rebuilds
   it from `rom/`. A missing ROM after deletion prevents the title from
   starting.
@@ -572,6 +686,17 @@ This is a native port, not an emulator.
   game's LZ decompressor. On first launch, `ps5/rom_extract.c` verifies the
   ROM's SHA-1 and assembles the asset file. The recipe contains no ROM or
   extracted game data; it only refers to ROM offsets and structural metadata.
+- **Auto-updates:** `ps5/ps5_update.c` checks `api.github.com` once per start
+  (unless disabled), downloads the latest release ZIP and its `.zip.sig`, and
+  verifies an Ed25519 signature over the ZIP's SHA-256 digest with the key in
+  `ps5/ps5_update_sig.c` (public PEM: `docs/smw-update-key.pub`). It unpacks the
+  ZIP with minizip and installs the title files for the next start, preserving
+  user data and settings. The version compared against the release tag is
+  compiled from `ps5/version.txt`. The network layer uses libcurl 8.18's static
+  library, OpenSSL, libpsl, zstd and zlib, with the console resolver and the
+  same PS5 socket shims as Frequency's updater; the CA bundle is included as
+  `cacert.pem`. The title is linked with these libraries but the updater runs
+  only in its own thread.
 - **Audio and input:** PacBrew SDL2 provides the PS5 audio and controller
   drivers. The title uses SDL2's SceAudioOut and ScePad paths.
 - **PS5 layer:** the POSIX/getcwd/environment wrappers, logging setup, link
@@ -607,6 +732,11 @@ This is a native port, not an emulator.
   remain in the game trees but are not part of this port's test coverage.
 - **Release installation requires a homebrew loader.** This is not a PSN
   package or a retail install; it is a folder under `/data/homebrew`.
+- **Auto-updates only follow GitHub releases.** A new commit or tag without a
+  published release that has both the ZIP and `.zip.sig` is not an update.
+  Version 1.1.1 and earlier have no updater and must install 1.2.0 once by hand.
+  The updater installs for the next start; it does not relaunch a running game,
+  and it preserves `smw.ini`, so new default settings need a manual edit.
 - **Hands-on feature verification.** The base 16:9 port, 4K/60 output,
   controller, audio, saves and on-console asset build were verified on
   hardware. The newer rumble, shortcut and launch-combo additions are included
@@ -620,7 +750,8 @@ The build uses a Linux container image named `rush2-ps5-build` with:
 
 - the PS5 payload SDK (prospero toolchain) — the platform layer is GPL-3.0;
 - PS5_Vulkan at commit `5b5e4fc2d80f` (RADV/Mesa and the payload SDK fork);
-- PacBrew v0.40.2 (SDL2 2.30.12 and the console sysroot);
+- PacBrew v0.40.2 (SDL2 2.30.12, libcurl 8.18.0, OpenSSL, libpsl, libzstd,
+  zlib/minizip and the console sysroot);
 - `ps5-native-tool` and `runtime/libc.prx`.
 
 The recipe is in [`docker/`](docker/README.md):
@@ -647,13 +778,16 @@ docker run --rm -v "$PWD:$PWD" -w "$PWD" rush2-ps5-build bash ps5/build-ps5.sh
 
 Outputs:
 
-- `dist-wide/PPSA99451/` — widescreen title folder;
+- `dist-wide/PPSA99451/` — widescreen title folder, including `cacert.pem` for
+  the updater;
 - `dist/PPSA99451/` — 4:3 fallback title folder.
 
-The 16:9 PS5 build includes the on-console extractor and does **not** need
-Python or `smw_assets.dat` at build time. `ps5/rom_asset_recipe.c` is checked
-in; the build script copies the asset file into the output only if one happens
-to exist for local testing. The released 16:9 title is built without it.
+The 16:9 PS5 build includes the on-console extractor and signed auto-updater and
+does **not** need Python or `smw_assets.dat` at build time.
+`ps5/rom_asset_recipe.c` is checked in; the build script copies the asset file
+into the output only if one happens to exist for local testing. The released
+16:9 title is built without it. `ps5/version.txt` is compiled into the updater
+and must match `sce_sys/param.json` and the release tag for a release build.
 
 The 4:3 fallback still needs an asset file generated by the Python extractor
 (see [Manual asset extraction](#manual-asset-extraction-optional)) before it
@@ -684,11 +818,33 @@ scripts/make-release.sh dist/PPSA99451  # 4:3 fallback
 ```
 
 The zip contains the title as a `PPSA99451/` folder, including its
-`rom/README.txt`. It never contains `smw_assets.dat`, a ROM, saves, logs or
-screenshots; the script refuses to finish if it finds any of those. A
-`.sha256` file can be generated beside it. The release assets on the Releases
-page are built this way. The Python extractor is not included in releases;
-it remains in the source tree for development and the 4:3 fallback.
+`rom/README.txt` and `cacert.pem`. It never contains `smw_assets.dat`, a ROM,
+saves, logs or screenshots; the script refuses to finish if it finds any of
+those. A `.sha256` file can be generated beside it. The Python extractor is not
+included in releases; it remains in the source tree for development and the 4:3
+fallback.
+
+A wide release must also be signed for the auto-updater. Copy the built zip to
+the versioned release asset name, then sign it with the private update key
+(kept outside GitHub):
+
+```sh
+cp releases/smw-ps5-wide-<commit>.zip releases/SuperMarioWorld-PS5-<version>.zip
+(cd releases && shasum -a 256 SuperMarioWorld-PS5-<version>.zip \
+  > SuperMarioWorld-PS5-<version>.zip.sha256)
+SMW_UPDATE_KEY=/path/to/smw-update-signing-key.pem \
+  scripts/sign-update.sh releases/SuperMarioWorld-PS5-<version>.zip
+gh release create v<version> releases/SuperMarioWorld-PS5-<version>.zip \
+  releases/SuperMarioWorld-PS5-<version>.zip.sha256 \
+  releases/SuperMarioWorld-PS5-<version>.zip.sig --repo thesmokesession-bit/smw-ps5 \
+  --target main --title "Super Mario World <version>" --notes-file releases/release-notes-v<version>.md
+```
+
+The updater requires the `.zip` and `.zip.sig` assets to be attached to the
+latest published release; the `.sha256` is for people. `scripts/sign-update.sh`
+verifies its signature against `docs/smw-update-key.pub` before writing the
+`.sig`. The private key is never shipped in the repository or title. A tag or
+commit without a release with those assets is not offered as an update.
 
 ## Repository layout
 
@@ -697,9 +853,11 @@ it remains in the source tree for development and the 4:3 fallback.
 | `wide/` | wide-snes-NX game source with the PS5 changes applied |
 | `smw/` | snesrev/smw game source with the PS5 changes applied (4:3 fallback) |
 | `docs/hero.jpg` | README hero/header image |
-| `ps5/` | PS5 platform layer, title metadata, icon, `rom_extract.*`, the generated `rom_asset_recipe.*`, and the build scripts |
+| `docs/smw-update-key.pub` | Public Ed25519 key that verifies auto-update releases |
+| `ps5/` | PS5 platform layer, title metadata, icon, `rom_extract.*`, the generated `rom_asset_recipe.*`, `ps5_update.*`, `ps5_update_sig.*`, `version.txt`, and the build scripts |
 | `ps5/rom/README.txt` | Instructions for the ROM folder inside the title |
 | `ps5/tools/gen_rom_asset_recipe.py` | Developer tool that regenerates the compact auto-extraction recipe |
+| `scripts/sign-update.sh` | Signs a release zip for the auto-updater with the private update key |
 | `docker/` | Recipe for the reproducible PS5 build image (`rush2-ps5-build`) |
 | `scripts/make-release.sh` | Builds a release zip with the title and licences, but no game data |
 | `patches/wide-ps5.patch`, `patches/smw-ps5.patch` | PS5-specific source changes against the upstream game trees |
@@ -722,8 +880,16 @@ project.
   support handling and Vulkan-loader shim structure come from it.
 - **PS5_Burnout3** (griches, GPL-3.0) and **PS5_Vulkan** (mihawk-99,
   GPL-3.0-or-later): the PS5 build stack and RADV link recipe the build scripts
-  follow. **PacBrew SDL2** (zlib) supplies SDL2 for the console, and the
-  `docker/` recipe follows the **Perfect Eye** PS5 build stack.
+  follow. **PacBrew** supplies SDL2 and the networking libraries for the
+  console: libcurl 8.18.0 (MIT), OpenSSL (Apache-2.0), libpsl (MIT), libzstd
+  (BSD/GPLv2), and zlib/minizip (zlib). Their licence texts are in
+  `ps5/LICENSES/` and copied into the title's `licenses/` folder. The bundled
+  CA certificates (`cacert.pem`) are the standard Mozilla CA bundle distributed
+  with curl. The `docker/` recipe follows the **Perfect Eye** PS5 build stack.
+- **Update signing.** The SMW update private key is kept off GitHub. Releases
+  are signed over the ZIP's SHA-256 digest with Ed25519; the matching public
+  key is `docs/smw-update-key.pub`. The updater's release format follows the
+  same signed-release idea as the Frequency PS5 port.
 - **The PS5 payload SDK's platform layer is GPL-3.0.** The source in this
   repository is MIT (or the upstream MIT licence noted above), but a compiled
   title links the GPL-3.0 platform layer and RADV. Distribute built titles

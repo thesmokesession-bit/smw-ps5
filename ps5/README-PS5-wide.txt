@@ -1,4 +1,4 @@
-Super Mario World - native PS5 port (PPSA99451) - version 1.1.1
+Super Mario World - native PS5 port (PPSA99451) - version 1.2.0
 ================================================================
 
 A native C port of Super Mario World (snesrev/smw) with the wide-snes 16:9
@@ -37,8 +37,24 @@ FEATURES
   - Automatic asset build: put your own US ROM in rom/ and the title builds
     smw_assets.dat on first launch. No PC or Python is needed to install this
     release.
+  - Signed GitHub auto-updates: at each start it checks the latest release,
+    verifies its Ed25519-signed ZIP and installs it for the next start. User
+    files (smw.ini, rom/, saves/, smw_assets.dat) are preserved.
   - 4:3 fallback source exists in the repository (smw/), but this title is the
     16:9 wide build.
+
+AUTO-UPDATES
+  At each start the title asks GitHub for the latest SMW release. If it is
+  newer than this build it downloads the release ZIP and its .zip.sig, verifies
+  the Ed25519 signature and installs the title files. The running game is not
+  interrupted: a PS5 notification says an update is ready, and the new version
+  runs the next time you start the title. It deliberately leaves smw.ini, rom/,
+  saves/, smw_assets.dat and logs alone.
+  Turn the check off with [General] DisableUpdateCheck = 1 in smw.ini.
+  Version 1.2.0 is the first build with the updater; older builds must install
+  1.2.0 or later once by hand. Only GitHub releases with both the ZIP and the
+  matching .zip.sig are installed. The private signing key is not in the
+  repository; the public key is docs/smw-update-key.pub.
 
 REQUIREMENTS
   - A jailbroken PS5 with a homebrew loader that can run a signed eboot.bin
@@ -48,6 +64,8 @@ REQUIREMENTS
   - A DualSense or other SDL-compatible controller.
   - A 4K 60 Hz display for the target mode (1440p/1080p modes are also offered
     when available).
+  - Internet access for update checks (optional; the game still starts when
+    offline).
   - Your own US Super Mario World ROM: unheadered, exactly 524,288 bytes,
     SHA-1 6B47BB75D16514B6A476AA0C73A683A2A4C18765. A .smc with the usual
     512-byte copier header is also accepted. The ROM is not included.
@@ -56,7 +74,8 @@ REQUIREMENTS
 
 FILES IN THIS FOLDER
   eboot.bin            the signed PS5 title
-  sce_sys/param.json   title metadata (title id PPSA99451, version 1.1.1)
+  cacert.pem           CA bundle used by the updater's HTTPS connection
+  sce_sys/param.json   title metadata (title id PPSA99451, version 1.2.0)
   sce_sys/icon0.png    home-screen icon
   sce_module/libc.prx  the SDK's libc module
   smw.ini              game configuration
@@ -116,6 +135,7 @@ CONFIGURATION (smw.ini)
   [Graphics] NoSpriteLimits = 1         required by the wide-snes engine
   [Sound]    AudioSamples = 512         low latency; use 1024/2048 if crackling
   [General]  DisableFrameDelay = 1      Vulkan FIFO paces the frame
+  [General]  DisableUpdateCheck = 0     1 = stop the automatic update check
   [GamepadMap] EnableGamepad1/2 = true; Controls = ...; Save/Load/VolumeUp/
                VolumeDown shortcuts as above.
   Hold L1+R1 while launching to flip the aspect for that run without editing
@@ -148,6 +168,8 @@ KNOWN LIMITATIONS
     built; progress is in smw.log.
   - Widescreen coverage is the wide-snes implementation and not every rare
     visual edge case has been play-tested; report reproducible issues.
+  - An update runs the next time the title starts; it does not relaunch the
+    running game. Version 1.2.0 is the first build that can update itself.
   - A homebrew loader is required; this is not a retail/PKG install.
 
 SOURCE AND RELEASES

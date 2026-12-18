@@ -50,6 +50,13 @@ texts are included where they are redistributed with compiled titles.
   console.
 - **ps5-native-tool** and the SDK toolchain from PS5_Vulkan — used to convert
   and sign the ELF; not included here.
+- **PacBrew networking libraries** — linked statically into the wide title for
+  the signed auto-updater: **libcurl 8.18.0** (MIT; `ps5/LICENSES/curl-COPYING.txt`),
+  **OpenSSL** (Apache-2.0; `ps5/LICENSES/openssl-LICENSE.txt`), **libpsl**
+  (MIT; `ps5/LICENSES/libpsl-COPYING.txt`), **zstd** (BSD/GPLv2;
+  `ps5/LICENSES/zstd-LICENSE.txt`), and **zlib/minizip** (zlib;
+  `ps5/LICENSES/Zlib.txt`). The bundled `cacert.pem` is the Mozilla CA bundle
+  distributed with curl.
 - The build image recipe in `docker/` follows the **Perfect Eye** PS5 build
   stack (github.com/thesmokesession-bit/perfect-eye, docker/ and build.sh) and
   the Crimson Skies PS5 build environment; it only fetches and builds the
@@ -61,5 +68,6 @@ Super Mario World is a trademark and copyright of Nintendo. This repository does
 not contain or distribute any Nintendo ROM, extracted game data, audio, BIOS,
 firmware, decryption keys or other game files. The Nintendo artwork included
 is the 512×512 home-screen icon supplied for the title and the README hero
-image in `docs/hero.jpg`. Users supply their own legally obtained ROM and
-extract the in-game assets locally with the included script.
+image in `docs/hero.jpg`. Users supply their own legally obtained ROM. The wide
+PS5 title builds its asset file from that ROM on the console; the Python
+extractor remains for development and for the 4:3 fallback.
