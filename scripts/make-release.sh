@@ -4,7 +4,7 @@
 #   scripts/make-release.sh [title-folder] [output-dir]
 # Defaults: dist-wide/PPSA99451 and releases/
 #
-# The zip contains the signed title, config, original icon, README, licences
+# The zip contains the signed title, config, home-screen icon, README, licences
 # and an extract/ folder with the matching Python asset extractor. It never
 # contains smw_assets.dat, the ROM, saves, logs or screenshots: every user
 # makes smw_assets.dat from their own ROM with the instructions in README.

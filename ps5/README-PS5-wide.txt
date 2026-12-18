@@ -40,7 +40,8 @@ From a source checkout, the equivalent is:
   (cd wide && python3 assets/restool.py)
   cp wide/smw_assets.dat dist-wide/PPSA99451/smw_assets.dat
 For the US unheadered ROM, SHA-1 6B47BB75D16514B6A476AA0C73A683A2A4C18765.
-No game data is included in the repository, the release or this title.
+No ROM or extracted game data is included in the repository, the release or
+this title; the only game artwork included is the 512x512 home-screen icon.
 
 Display and configuration:
   - 16:9 widescreen: ExtendedAspectRatio = 71 (398x224). The frame fills a

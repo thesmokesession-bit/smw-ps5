@@ -15,13 +15,15 @@ The game code runs compiled for the PS5's x86-64 CPU. The SNES CPU and PPU are
 not emulated. Video goes through a purpose-built Vulkan presenter using
 PS5_Vulkan/RADV and `VK_KHR_display`; audio and controllers use PacBrew SDL2.
 
-**No game data is included** in this repository or in the release. You must
-own a US Super Mario World ROM and extract the game's levels, graphics and
-audio into `smw_assets.dat` yourself. The release archive includes the
-extractor; it does not include a ROM.
+**No ROM or extracted game data is included** in this repository or in the
+release. The only Super Mario World artwork included is the 512×512
+home-screen icon. You must own a US Super Mario World ROM and extract the
+game's levels, graphics and audio into `smw_assets.dat` yourself. The release
+archive includes the extractor; it does not include a ROM.
 
-<p align="center"><b>No ROM, no extracted assets, no BIOS, firmware or keys are
-included or supplied.</b></p>
+<p align="center"><b>No ROM, no extracted gameplay assets, no BIOS, firmware or
+keys are included or supplied. The title icon is the only game artwork
+included.</b></p>
 
 | | |
 |---|---|
@@ -31,7 +33,7 @@ included or supplied.</b></p>
 | Output | 3840×2160 at 59.94 Hz on a 4K 60 Hz display |
 | Game frame | 398×224, 16:9 widescreen, no stretching |
 | Tested on | Jailbroken PS5, firmware 13.60 |
-| Game data | Not included — bring your own US ROM |
+| ROM and extracted data | Not included — bring your own US ROM |
 
 ## Contents
 
@@ -140,13 +142,14 @@ included or supplied.</b></p>
   builds as the same `PPSA99451` title ID and is a fallback; it does not have
   the wide build's newer features.
 
-### Packaging and no game data
+### Packaging and game data
 
-- The signed title, original icon, title metadata, PS5 platform layer, build
+- The signed title, home-screen icon, title metadata, PS5 platform layer, build
   recipe and releases are included.
 - The release archive contains `PPSA99451/` and an `extract/` folder with the
   Python asset extractor. It **never** contains a ROM, `smw_assets.dat`,
-  saves, logs, screenshots or extracted game art.
+  saves, logs or screenshots. The title folder includes the 512×512
+  home-screen icon; all in-game content comes from your own ROM.
 - The asset extractor validates the US ROM and produces the exact
   `smw_assets.dat` the title expects. The extractor is source code, not game
   data.
@@ -177,8 +180,9 @@ included or supplied.</b></p>
   - legal ownership of the copy you use.
 - A way to download and unzip the release archive.
 
-No game data is in this repository or release. The archive does not contain a
-`.pkg`; it is a homebrew title folder that you copy to the console.
+No ROM or extracted game data is in this repository or release; the
+home-screen icon is the only game artwork included. The archive does not
+contain a `.pkg`; it is a homebrew title folder that you copy to the console.
 
 ## Install from a release
 
@@ -275,9 +279,9 @@ the game's title screen in 16:9. The title creates `saves/`, `smw.log` and
 `smw_levels.log` in `/data/homebrew/PPSA99451/`.
 
 If the home-screen icon is stale after replacing the title folder, re-register
-the title or refresh the homebrew list. To use your own 512×512 PNG icon,
-replace `sce_sys/icon0.png` and re-register; the icon in this repository and
-release is original artwork.
+the title or refresh the homebrew list. The icon in this repository and release
+is the 512×512 home-screen icon. To use a different one, replace
+`sce_sys/icon0.png` with your own 512×512 PNG and re-register.
 
 ### 6. Updating
 
@@ -600,14 +604,14 @@ Releases page are built this way.
 | `smw/` | snesrev/smw game source with the PS5 changes applied (4:3 fallback) |
 | `ps5/` | PS5 platform layer: POSIX shims, logging, Vulkan 2D presenter, SDK link recipe, build scripts, title metadata, icon and licences |
 | `docker/` | Recipe for the reproducible PS5 build image (`rush2-ps5-build`) |
-| `scripts/make-release.sh` | Builds a release zip with the title, licences and extractor, but no game data |
+| `scripts/make-release.sh` | Builds a release zip with the title, licences and extractor, without a ROM or extracted assets |
 | `patches/wide-ps5.patch`, `patches/smw-ps5.patch` | PS5-specific source changes against the upstream game trees |
 | `ps5/LICENSES/`, `THIRD_PARTY_NOTICES.md` | Third-party licence texts and credits |
 
-No ROMs, extracted graphics/audio, screenshots, signed titles or save files are
+No ROMs, extracted game data, screenshots, signed titles or save files are
 tracked. The upstream screenshots and Switch artwork are deliberately excluded.
-The PS5 icon in this repository and release is original artwork; no Nintendo
-artwork is redistributed.
+The title icon is a single Super Mario World image supplied for the home-screen
+tile; it is the only Nintendo artwork in the project.
 
 ## Credits and licences
 
@@ -635,7 +639,8 @@ folder. The source repository contains the full build recipe.
 ## Disclaimer
 
 Super Mario World and Nintendo are trademarks and copyrights of Nintendo. This
-is an unaffiliated preservation/interoperability project. No Nintendo game data,
-BIOS, firmware, decryption keys or other copyrighted game files are included or
-supplied. Users must supply their own legally obtained ROM and extract the data
-themselves.
+is an unaffiliated preservation/interoperability project. The only Nintendo
+artwork included is the title's home-screen icon. No Nintendo ROM, extracted
+in-game data, BIOS, firmware, decryption keys or other game files are included
+or supplied. Users must supply their own legally obtained ROM and extract the
+data themselves.

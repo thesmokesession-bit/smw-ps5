@@ -25,7 +25,8 @@ The ROM is needed once, on a PC, to make smw_assets.dat:
   (cd smw && python3 assets/restool.py)
   copy smw/smw_assets.dat into this title folder.
 For the US unheadered ROM, SHA-1 6B47BB75D16514B6A476AA0C73A683A2A4C18765.
-No game data is included in the repository or supplied with the title.
+No ROM or extracted game data is included in the repository or supplied with
+the title; the only game artwork included is the 512x512 home-screen icon.
 
 Display:
   VK_KHR_display at 3840x2160 (the highest mode this console offered), with the
