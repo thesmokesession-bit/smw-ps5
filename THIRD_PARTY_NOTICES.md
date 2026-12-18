@@ -59,7 +59,7 @@ texts are included where they are redistributed with compiled titles.
 
 Super Mario World is a trademark and copyright of Nintendo. This repository does
 not contain or distribute any Nintendo ROM, extracted game data, audio, BIOS,
-firmware, decryption keys or other game files. The only Nintendo artwork
-included is the 512×512 home-screen icon supplied for the title. Users supply
-their own legally obtained ROM and extract the in-game assets locally with the
-included script.
+firmware, decryption keys or other game files. The Nintendo artwork included
+is the 512×512 home-screen icon supplied for the title and the README hero
+image in `docs/hero.jpg`. Users supply their own legally obtained ROM and
+extract the in-game assets locally with the included script.

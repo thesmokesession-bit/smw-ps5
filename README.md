@@ -1,6 +1,6 @@
 # Super Mario World — native PS5 port
 
-<img src="ps5/sce_sys/icon0.png" width="180" alt="Super Mario World PS5 port icon">
+<img src="docs/hero.jpg" width="100%" alt="SMW for PS5">
 
 [![Latest release](https://img.shields.io/github/v/release/thesmokesession-bit/smw-ps5?label=PS5%20build)](https://github.com/thesmokesession-bit/smw-ps5/releases/latest)
 [![License](https://img.shields.io/github/license/thesmokesession-bit/smw-ps5)](LICENSE)
@@ -18,12 +18,13 @@ PS5_Vulkan/RADV and `VK_KHR_display`; audio and controllers use PacBrew SDL2.
 **No game data is included** in this repository or in the release. You must
 own a US Super Mario World ROM. Put it in the title's `rom/` folder and the
 title **builds `smw_assets.dat` from it on first launch** — no Python or PC
-extraction step is required to install the release. The only Super Mario World
-artwork included is the 512×512 home-screen icon.
+extraction step is required to install the release. The repository includes
+two pieces of Super Mario World artwork: the README hero image and the 512×512
+home-screen icon; the release zip contains the icon only.
 
 <p align="center"><b>No ROM, no extracted gameplay assets, no BIOS, firmware or
-keys are included or supplied. The title icon is the only game artwork
-included.</b></p>
+keys are included or supplied. The README hero image and the title icon are the
+only game artwork included.</b></p>
 
 | | |
 |---|---|
@@ -208,9 +209,9 @@ included.</b></p>
   needed for building the 4:3 fallback from source or for the optional manual
   extraction.
 
-No game data is in this repository or release; the home-screen icon is the
-only game artwork included. The archive does not contain a `.pkg`; it is a
-homebrew title folder that you copy to the console.
+No game data is in this repository or release; the README hero image and the
+home-screen icon are the only game artwork included. The archive does not
+contain a `.pkg`; it is a homebrew title folder that you copy to the console.
 
 ## Install from a release
 
@@ -689,6 +690,7 @@ it remains in the source tree for development and the 4:3 fallback.
 |---|---|
 | `wide/` | wide-snes-NX game source with the PS5 changes applied |
 | `smw/` | snesrev/smw game source with the PS5 changes applied (4:3 fallback) |
+| `docs/hero.jpg` | README hero/header image |
 | `ps5/` | PS5 platform layer, title metadata, icon, `rom_extract.*`, the generated `rom_asset_recipe.*`, and the build scripts |
 | `ps5/rom/README.txt` | Instructions for the ROM folder inside the title |
 | `ps5/tools/gen_rom_asset_recipe.py` | Developer tool that regenerates the compact auto-extraction recipe |
@@ -699,8 +701,8 @@ it remains in the source tree for development and the 4:3 fallback.
 
 No ROMs, extracted game data, screenshots, signed titles or save files are
 tracked. The upstream screenshots and Switch artwork are deliberately excluded.
-The title icon is a single Super Mario World image supplied for the home-screen
-tile; it is the only Nintendo artwork in the project.
+The title icon and the README hero image are the only Nintendo artwork in the
+project.
 
 ## Credits and licences
 
@@ -729,7 +731,8 @@ folder. The source repository contains the full build recipe.
 
 Super Mario World and Nintendo are trademarks and copyrights of Nintendo. This
 is an unaffiliated preservation/interoperability project. The only Nintendo
-artwork included is the title's home-screen icon. No Nintendo ROM, extracted
-in-game data, BIOS, firmware, decryption keys or other game files are included
-or supplied. Users must supply their own legally obtained ROM; the wide title
-builds its asset file from that ROM on the console.
+artwork included is the README hero image and the title's home-screen icon. No
+Nintendo ROM, extracted in-game data, BIOS, firmware, decryption keys or other
+game files are included or supplied. Users must supply their own legally
+obtained ROM; the wide title builds its asset file from that ROM on the
+console.
