@@ -1,258 +1,641 @@
-# Super Mario World — native PS5 port (16:9 widescreen)
+# Super Mario World — native PS5 port
 
 <img src="ps5/sce_sys/icon0.png" width="180" alt="Super Mario World PS5 port icon">
 
 [![Latest release](https://img.shields.io/github/v/release/thesmokesession-bit/smw-ps5?label=PS5%20build)](https://github.com/thesmokesession-bit/smw-ps5/releases/latest)
 [![License](https://img.shields.io/github/license/thesmokesession-bit/smw-ps5)](LICENSE)
 
-A native, no-emulator port of **Super Mario World** for jailbroken PlayStation 5,
+A **native, no-emulator port of Super Mario World for jailbroken PlayStation 5**,
 built from [snesrev/smw](https://github.com/snesrev/smw) (MIT) with the complete
 16:9 widescreen implementation from
 [wide-snes-NX](https://gitlab.com/wiredlainn/wide-snes-NX) (MIT, based on
 [Vitor Vilela's Super Mario World Widescreen](https://github.com/VitorVilela7/wide-snes)).
 
-The game code runs compiled for the PS5's x86-64 CPU; no SNES CPU or PPU is
-emulated at runtime. The PS5 layer uses the Payload SDK, PacBrew SDL2 for
-audio/controllers and PS5_Vulkan/RADV's `VK_KHR_display` for video output.
+The game code runs compiled for the PS5's x86-64 CPU. The SNES CPU and PPU are
+not emulated. Video goes through a purpose-built Vulkan presenter using
+PS5_Vulkan/RADV and `VK_KHR_display`; audio and controllers use PacBrew SDL2.
 
-<p align="center"><b>No game data is included.</b> You need a copy of the US ROM
-you own (SHA-1 <code>6b47bb75d16514b6a476aa0c73a683a2a4c18765</code>) to extract
-the levels/graphics/audio into <code>smw_assets.dat</code>.</p>
+**No game data is included** in this repository or in the release. You must
+own a US Super Mario World ROM and extract the game's levels, graphics and
+audio into `smw_assets.dat` yourself. The release archive includes the
+extractor; it does not include a ROM.
 
-## Download
+<p align="center"><b>No ROM, no extracted assets, no BIOS, firmware or keys are
+included or supplied.</b></p>
 
-Signed PS5 builds are on the [Releases page](https://github.com/thesmokesession-bit/smw-ps5/releases/latest).
-Releases contain no game data. Each archive contains the `PPSA99451` title
-folder and an `extract/` folder with the Python asset extractor; you supply the
-ROM and make `smw_assets.dat` with the instructions below.
+| | |
+|---|---|
+| Title | Super Mario World (USA, unheadered) |
+| PS5 title ID | `PPSA99451` |
+| Current release | 1.0.0 |
+| Output | 3840×2160 at 59.94 Hz on a 4K 60 Hz display |
+| Game frame | 398×224, 16:9 widescreen, no stretching |
+| Tested on | Jailbroken PS5, firmware 13.60 |
+| Game data | Not included — bring your own US ROM |
 
-## What works
+## Contents
 
-- **16:9 widescreen, no stretching.** The frame is rendered at **398×224**
-  instead of 256×224, revealing extra level to the left and right. The title
-  screen, overworld and levels are widescreen; the in-level status bar is
-  anchored to the corners. Gameplay, physics, levels and saves are the same as
-  the 4:3 game. This is the wide-snes implementation.
-- **4K output at 60 fps** through a small Vulkan presenter: a 398×224 RGB frame
-  is scaled to a 3840×2160 `VK_KHR_display` swapchain. There is no CPU/GPU
-  emulation in the loop and no overlaid shader stack.
-- **Audio and controllers.** SDL2's PS5 drivers. The DualSense is assigned to
-  player 1; the PS5 media remote is ignored. Button mapping and controller
-  options are in `smw.ini`. The mix buffer is 512 samples for lower latency
-  (the upstream default is 2048; 1024 is the fallback if a setup crackles).
-- **Controller rumble.** A short low pulse when Mario lands and a stronger one
-  when he is hurt, driven by the game's player flags.
-- **Save-state and volume shortcuts.** L3+R3 saves state slot 1, L2+R2 loads it,
-  and holding L3 while pressing D-pad Up/Down changes the volume. All are
-  ordinary `smw.ini` gamepad mappings and can be remapped there.
-- **Aspect toggle at launch.** Hold L1+R1 while the title starts to flip between
-  16:9 and 4:3 for that run; the saved `ExtendedAspectRatio` value is untouched.
-- **Saves.** Original 2 KB SRAM saves (`saves/smw.srm`), plus the extra
-  per-save player data used by wide-snes-NX (`saves/smw_players.bin`).
-- **Widescreen engine extras** from wide-snes-NX: 22 sprite slots (original 12)
-  and larger OAM so sprites do not pop in at the wide edges; optional Luigi mode
-  and separate Luigi graphics are supported if you provide the optional files.
-- **4:3 fallback.** The earlier snesrev/smw port is kept in `smw/` and builds as
-  a separate title folder. The wide build can also be switched to 4:3 with
-  `ExtendedAspectRatio = 0` in `smw.ini` or the L1+R1 launch combo.
+- [Features](#features)
+- [Requirements](#requirements)
+- [Install from a release](#install-from-a-release)
+- [Extract your own game data](#extract-your-own-game-data)
+- [Controls and configuration](#controls-and-configuration)
+- [Saves, logs and updates](#saves-logs-and-updates)
+- [Troubleshooting](#troubleshooting)
+- [Technical notes](#technical-notes)
+- [Known limitations](#known-limitations)
+- [Build from source](#build-from-source)
+- [Release packaging](#release-packaging)
+- [Repository layout](#repository-layout)
+- [Credits and licences](#credits-and-licences)
 
-Tested on a jailbroken PS5 (firmware 13.60): 4K/60 at a 398×224 frame, DualSense,
-audio and saving were confirmed. The target display is 60 Hz, so 120 Hz is not
-implemented or claimed.
+## Features
+
+### Native execution
+
+- The game logic is the snesrev/smw C reimplementation, compiled for the PS5's
+  x86-64 CPU with `prospero-clang`, not an emulator running a SNES ROM.
+- The SNES CPU and PPU are not emulated at runtime. The game's graphics are
+  drawn by the C PPU code into a framebuffer, and the port presents that frame
+  directly.
+- Audio is generated by the game's SPC/SPC700 sound player and sent to the PS5
+  through SDL2's SceAudioOut driver. No general-purpose SNES emulator is part
+  of the title.
+
+### 4K output at 60 fps
+
+- Output is **3840×2160 at 59.94 Hz** (`VK_KHR_display`) on the tested 4K
+  display. The game runs at 60 fps.
+- The PS5 presenter uploads the 398×224 RGB frame to a Vulkan staging buffer
+  and blits it to a three-image swapchain with nearest-neighbor scaling. There
+  is no shader pass, render pass or CPU/GPU emulation in the loop.
+- The picture is the game's 398×224 frame scaled to 4K; it is not newly drawn
+  4K artwork. Scaling is nearest-neighbor so pixel art stays sharp.
+- **60 fps is the target.** 120 fps is not implemented. The tested TV only
+  offers 60 Hz modes and the console offered this title 3840×2160, 2560×1440
+  and 1920×1080 at 59.94 Hz; a 120 Hz mode would need a 120 Hz display and a
+  different presentation design.
+
+### 16:9 widescreen without stretching
+
+- The frame is **398×224** instead of 256×224: 71 extra pixels are rendered on
+  each side. The picture fills a 16:9 screen and shows **more of the level**
+  instead of stretching the 4:3 image.
+- The title screen, overworld and levels are widescreen. In levels, the status
+  bar is split and anchored to the corners so lives, coins, timer and reserve
+  item stay in view.
+- Levels, gameplay, physics and saves are the same game; the widescreen engine
+  adds no gameplay changes.
+- This is the wide-snes implementation from wide-snes-NX, based on Vitor
+  Vilela's Super Mario World Widescreen.
+
+### Widescreen engine extras
+
+- 22 sprite slots instead of the original 12, with larger OAM and wider
+  screen-relative spawn ranges, so sprites do not disappear at the new screen
+  edges.
+- Wider overworld/title layout with the HUD and sprite limits adjusted.
+- Optional Luigi mode and optional separate Luigi graphics are supported by the
+  engine. The optional graphics files are not included.
+
+### Controller support, rumble and shortcuts
+
+- SDL2's PS5 game-controller driver is used; the **DualSense is player 1**.
+- The PS5 media remote (`PS5 Remote Control`) is ignored so it does not take
+  player 1.
+- **Rumble:** a short low-frequency pulse when Mario lands, and a stronger pulse
+  when he is hurt. It is driven by the game's own player flags.
+- **Save-state shortcut:** hold L3 and click R3 to save state slot 1.
+- **Load-state shortcut:** hold L2 and pull R2 to load state slot 1.
+- **Volume shortcuts:** hold L3 and press D-pad Up/Down.
+- All controls and shortcuts are ordinary mappings in `smw.ini`; the controller
+  layout can be remapped.
+
+### Audio
+
+- Audio uses SDL2's PS5 audio driver with a **512-sample** mixer buffer,
+  lower latency than the upstream wide-snes default.
+- Volume can be changed from the controller with the shortcuts above.
+- If audio ever crackles on a particular setup, raise `AudioSamples` in
+  `smw.ini` to 1024 (or the upstream 2048); see
+  [Controls and configuration](#controls-and-configuration).
+
+### Save data
+
+- Original 2 KB SRAM saves: `saves/smw.srm`.
+- The extra per-save player data used by wide-snes-NX:
+  `saves/smw_players.bin`.
+- The game's save-state feature is available; the default shortcut writes to
+  state slot 1. Save states live in the title's `saves/` directory.
+- Saves are stored inside the title folder (`/data/homebrew/PPSA99451/saves/`
+  on the PS5), so back that folder up before updating.
+
+### Aspect-ratio toggle and 4:3 fallback
+
+- Default is 16:9 (`ExtendedAspectRatio = 71` in `smw.ini`).
+- Set `ExtendedAspectRatio = 0` for the original 256×224 4:3 picture.
+- Hold **L1+R1 while launching** to flip between 16:9 and 4:3 for that one run.
+  The saved `.ini` value is not changed.
+- The repository still contains the earlier snesrev/smw 4:3 tree in `smw/`. It
+  builds as the same `PPSA99451` title ID and is a fallback; it does not have
+  the wide build's newer features.
+
+### Packaging and no game data
+
+- The signed title, original icon, title metadata, PS5 platform layer, build
+  recipe and releases are included.
+- The release archive contains `PPSA99451/` and an `extract/` folder with the
+  Python asset extractor. It **never** contains a ROM, `smw_assets.dat`,
+  saves, logs, screenshots or extracted game art.
+- The asset extractor validates the US ROM and produces the exact
+  `smw_assets.dat` the title expects. The extractor is source code, not game
+  data.
+- Anyone can make their own `smw_assets.dat` from their own ROM; the ROM is not
+  needed on the PS5.
+
+## Requirements
+
+**On the PS5**
+
+- A jailbroken PS5 with a homebrew loader that can run a signed `eboot.bin`
+  from `/data/homebrew`. The tested setup is **firmware 13.60** with **kstuff**
+  and **ShadowMountPlus**, plus **ps5upload/elfldr** for copying and
+  registering the title.
+- A way to write to `/data/homebrew/` on the console (ps5upload, FTP, or your
+  homebrew installer).
+- A DualSense (or another SDL-compatible controller). The DualSense was used
+  for testing.
+- A 4K/60 Hz display for the target mode; 1440p and 1080p modes are also
+  offered by the presenter if the display does not offer 4K.
+
+**On your computer**
+
+- Python 3 to run the asset extractor. No extra Python packages are needed.
+- Your own **US Super Mario World ROM**:
+  - unheadered, exactly **524,288 bytes**;
+  - SHA-1 `6b47bb75d16514b6a476aa0c73a683a2a4c18765`;
+  - legal ownership of the copy you use.
+- A way to download and unzip the release archive.
+
+No game data is in this repository or release. The archive does not contain a
+`.pkg`; it is a homebrew title folder that you copy to the console.
+
+## Install from a release
+
+The signed release build is attached to the
+[latest release](https://github.com/thesmokesession-bit/smw-ps5/releases/latest).
+The current asset is `SuperMarioWorld-PS5-1.0.0.zip`; newer releases may use a
+newer version number.
+
+### 1. Download and verify
+
+Download both files from the release page:
+
+- `SuperMarioWorld-PS5-1.0.0.zip`
+- `SuperMarioWorld-PS5-1.0.0.zip.sha256`
+
+Verify the zip (optional but recommended). On macOS:
+
+```sh
+shasum -a 256 -c SuperMarioWorld-PS5-1.0.0.zip.sha256
+```
+
+On Linux, use `sha256sum -c SuperMarioWorld-PS5-1.0.0.zip.sha256` instead.
+
+### 2. Unzip
+
+Unzip the archive into a folder of your choice. It contains exactly these two
+top-level items:
+
+```text
+PPSA99451/     the PS5 title folder
+extract/       the Python asset extractor
+```
+
+Do not rename `PPSA99451`; it must match the title ID. The title folder does
+not yet contain `smw_assets.dat`.
+
+### 3. Extract the game data from your own ROM
+
+The release includes the extractor, so no source checkout is needed. From the
+unzipped release:
+
+```sh
+cd extract
+python3 restool.py -r "/path/to/Super Mario World (USA).sfc"
+cp smw_assets.dat ../PPSA99451/
+```
+
+The extractor writes `smw_assets.dat` in the current directory. Put that file
+in `PPSA99451/` next to `eboot.bin`. The expected file is **878,108 bytes**,
+SHA-256
+`19990236548945bf5085411c918e211b55c4377434d8d490dd643a6fa127e486`.
+
+On Windows, use `python` instead of `python3` and quote the ROM path. If the
+extractor reports a ROM hash error, verify that the ROM is the US version above,
+unheadered and exactly 524,288 bytes. The ROM is used only for this extraction;
+it is not needed on the PS5.
+
+### 4. Put the title on the PS5
+
+The title folder must end up at:
+
+```text
+/data/homebrew/PPSA99451/
+```
+
+It must contain at least:
+
+```text
+PPSA99451/
+  eboot.bin
+  smw_assets.dat
+  smw.ini
+  sce_module/libc.prx
+  sce_sys/param.json
+  sce_sys/icon0.png
+  licenses/
+```
+
+Copy the whole `PPSA99451` folder there; do not copy only its contents into
+`/data/homebrew/`.
+
+- **Using ps5upload:** upload the `PPSA99451` directory to `/data/homebrew/`,
+  then use the application's register/refresh action for the title. The title
+  id is `PPSA99451` and the title name is "Super Mario World".
+- **Using an FTP client or homebrew installer:** copy the folder to
+  `/data/homebrew/PPSA99451`, then refresh/re-register the homebrew list so the
+  home screen picks it up.
+- Keep `smw_assets.dat` next to `eboot.bin`. The title cannot start without it.
+
+### 5. Launch
+
+Start **Super Mario World** from the home screen. On first launch you should see
+the game's title screen in 16:9. The title creates `saves/`, `smw.log` and
+`smw_levels.log` in `/data/homebrew/PPSA99451/`.
+
+If the home-screen icon is stale after replacing the title folder, re-register
+the title or refresh the homebrew list. To use your own 512×512 PNG icon,
+replace `sce_sys/icon0.png` and re-register; the icon in this repository and
+release is original artwork.
+
+### 6. Updating
+
+When a newer release is available, replace the title files but keep:
+
+- `smw_assets.dat` (your extracted data);
+- `saves/` (your game saves and save states).
+
+Back up `saves/` first. You do not need to re-extract the assets unless the
+release notes say the asset format changed.
+
+To uninstall, remove `/data/homebrew/PPSA99451` with your loader/FTP client.
+Back up `saves/` first if you may return to the game.
+
+## Extract your own game data
+
+This is the same procedure as step 3 above, with both the release and source
+checkout variants.
+
+The two game trees have different asset tables, so use the extractor that
+matches the build:
+
+- **Release** (16:9 wide build): use `extract/restool.py` from the release zip,
+  as shown above.
+- **Source checkout, 16:9 wide build:**
+
+  ```sh
+  cp "/path/to/Super Mario World (USA).sfc" wide/smw.sfc
+  (cd wide && python3 assets/restool.py)
+  # wide/smw_assets.dat is now ready; ps5/build-wide.sh copies it into dist-wide/PPSA99451/
+  ```
+
+- **Source checkout, 4:3 fallback build:**
+
+  ```sh
+  cp "/path/to/Super Mario World (USA).sfc" smw/smw.sfc
+  (cd smw && python3 assets/restool.py)
+  ```
+
+The ROM must be the unheadered US ROM (524,288 bytes, SHA-1
+`6b47bb75d16514b6a476aa0c73a683a2a4c18765`). The generated file is
+`smw_assets.dat` (878,108 bytes for the wide build). No ROM or extracted game
+data is distributed.
+
+## Controls and configuration
+
+`smw.ini` is at the root of the title folder. Edit it with a text editor before
+uploading, or with FTP/ps5upload while the title is closed. Restart the title
+after changing most settings.
+
+### Controls
+
+Super Mario World uses the standard SNES controls:
+
+| Action | SNES button |
+|---|---|
+| Move | D-pad |
+| Jump | B |
+| Spin jump | A |
+| Run / hold item | Y |
+| Pause | Start |
+
+The physical pad mapping is the `Controls` line under `[GamepadMap]` in
+`smw.ini`. Its order is:
+
+```text
+DpadUp, DpadDown, DpadLeft, DpadRight, Back, Start, B, A, Y, X, Lb, Rb
+```
+
+That corresponds to the SNES order Up, Down, Left, Right, Select, Start, B, A,
+Y, X, L, R. The names are SDL controller button names. Change the entries to
+remap the controller; keep the same number of entries and order. For example,
+swapping the `B` and `A` entries changes which face buttons jump and spin-jump.
+The default mapping is the upstream wide-snes mapping.
+
+The extra shortcuts are:
+
+```ini
+[GamepadMap]
+Save = L3+R3
+Load = L2+R2
+VolumeUp = L3+DpadUp
+VolumeDown = L3+DpadDown
+```
+
+The **last** button named in a `+` combination is the trigger, so hold L3 and
+click R3 to save, hold L2 and pull R2 to load, and hold L3 while pressing
+D-pad Up/Down for volume. Save/load use state slot 1. Change these lines to use
+different controller combinations, or remove them.
+
+`EnableGamepad1` and `EnableGamepad2` can be set to `false` to disable a
+controller slot. The PS5 media remote is filtered out; the DualSense is
+preferred for player 1.
+
+### Display
+
+```ini
+[Graphics]
+ExtendedAspectRatio = 71
+```
+
+- `71` = 16:9 widescreen (398×224).
+- `0` = original 256×224 4:3 picture.
+- Hold L1+R1 during launch to flip the aspect for that run without editing the
+  file.
+- `NoSpriteLimits = 1` is required for the wide-snes sprite range. Leave it at
+  1 for the widescreen build.
+
+### Audio
+
+```ini
+[Sound]
+AudioSamples = 512
+```
+
+This is the low-latency buffer used by the release. If audio crackles, set it
+to `1024` (or `2048`, the upstream default). `AudioFreq` can remain at the
+upstream value. The volume shortcuts are part of `[GamepadMap]`.
+
+### Frame pacing
+
+```ini
+[General]
+DisableFrameDelay = 1
+```
+
+The Vulkan FIFO present paces the frame at the display's 59.94 Hz. There is no
+separate in-game settings menu; edit `smw.ini` and relaunch.
+
+## Saves, logs and updates
+
+- **Saves:** `/data/homebrew/PPSA99451/saves/`.
+  - `smw.srm` — the game's original 2 KB SRAM save.
+  - `smw_players.bin` — wide-snes per-save player data.
+  - Save-state files are also stored in `saves/`.
+- **Logs:** `/data/homebrew/PPSA99451/smw.log` and
+  `/data/homebrew/PPSA99451/smw_levels.log`.
+  - `smw.log` contains startup messages, frame-rate reports, controller
+    detection and errors.
+  - `smw_levels.log` records level exits and deaths from the session.
+- **Diagnostic snapshots:** The upstream snesrev self-check may write
+  `saves/smw-bug-*.sav` if it sees a native/reference divergence. Those are
+  diagnostics, not the normal save; `saves/smw.srm` is the game save.
+- **Updates:** Replace the title files, keep `smw_assets.dat` and `saves/`.
+  Back up `saves/` first.
+- **Backups:** Copy the `saves/` folder somewhere safe. Save data is inside the
+  title folder and is removed if you delete the folder.
+
+## Troubleshooting
+
+**The title does not appear on the home screen**
+- Confirm the folder is exactly `/data/homebrew/PPSA99451` and contains
+  `eboot.bin` and `sce_sys/param.json`.
+- Use your loader's register/refresh action. With ps5upload, register the title
+  folder after uploading it.
+- If you replaced the icon, re-register to refresh the cached tile.
+
+**The title starts but cannot load the game**
+- Make sure `smw_assets.dat` is in `/data/homebrew/PPSA99451/` next to
+  `eboot.bin`.
+- Check `smw.log` for the failure reason.
+- Re-extract from the unheadered US ROM and verify the file size and SHA-256
+  above.
+
+**Asset extraction fails**
+- Verify the ROM is the US version, unheadered, 524,288 bytes, SHA-1
+  `6b47bb75d16514b6a476aa0c73a683a2a4c18765`.
+- Run `python3 restool.py -r "..."` from the `extract/` directory.
+- On Windows use `python` instead of `python3` and quote the path.
+- The extractor uses only Python 3's standard library; no `pip install` is
+  required.
+
+**Audio crackles**
+- Raise `AudioSamples` in `smw.ini` from `512` to `1024` (or `2048`) and
+  relaunch.
+
+**The controller does nothing or is player 2**
+- Press a button on the DualSense. The PS5 media remote is intentionally
+  ignored.
+- Check the controller messages in `smw.log`; the title logs which controller
+  becomes player 1.
+- Check `EnableGamepad1 = true` in `smw.ini`; try reconnecting the controller
+  and relaunching the title.
+
+**I expected the 4:3/16:9 switch to persist**
+- Holding L1+R1 during launch changes the aspect for that run only. Set
+  `ExtendedAspectRatio = 0` (4:3) or `71` (16:9) in `smw.ini` to make it
+  permanent.
+
+**I need 120 fps / 4K120**
+- Not implemented. The game and port target 60 fps, and the tested display and
+  console mode are 59.94 Hz. See
+  [Known limitations](#known-limitations).
+
+**The rumble does not feel right**
+- Rumble currently fires only on landing and when Mario is hurt. It uses the
+  game's own flags and the player-1 controller. The strength/duration constants
+  are in `wide/src/main.c` for anyone building from source.
+
+## Technical notes
+
+This is a native port, not an emulator.
+
+- **Game logic:** snesrev/smw's C reimplementation, compiled with
+  `prospero-clang` for the PS5. The SNES CPU and PPU are not emulated.
+- **Graphics:** the game's C PPU code renders a 398×224 RGB frame. The PS5
+  Vulkan presenter uploads that frame and blits it to a
+  3840×2160 `VK_KHR_display` swapchain using RADV (NAVI21) and the PS5 payload
+  SDK. The output is nearest-neighbor scaled; it is not native 4K art.
+- **Widescreen:** wide-snes-NX's game-side changes add 71 columns per side,
+  widen the HUD/overworld/title handling, expand sprite slots and OAM, and
+  enlarge screen-relative ranges. The game's levels, physics and saves are the
+  original game.
+- **Audio and input:** PacBrew SDL2 provides the PS5 audio and controller
+  drivers. The title uses SDL2's SceAudioOut and ScePad paths.
+- **PS5 layer:** the POSIX/getcwd/environment wrappers, logging setup, link
+  recipe, Vulkan loader shim and title packaging live in `ps5/`. The title is
+  converted and fake-signed with `ps5-native-tool`.
+- **Build environment:** the `docker/` recipe builds the tested `rush2-ps5-build`
+  environment from public sources (PS5_Vulkan, the PS5 payload SDK, PacBrew,
+  Mesa/RADV and the PS5 homebrew toolchain). The build scripts are adapted from
+  the Crimson Skies / JSRF / PS5_Burnout3 work.
+- **Save-state and volume shortcuts, rumble and the launch aspect combo** are
+  additions in this port (wide build). The save-state feature itself comes from
+  snesrev/smw.
+
+## Known limitations
+
+- **No 120 fps mode.** The target display is 60 Hz and the console offered only
+  59.94 Hz modes to this title. 4K/60 is the target.
+- **US ROM only.** Other regions and ROM hacks are not supported by the
+  included wide extractor; its hash check expects the US ROM.
+- **Widescreen engine coverage.** The wide-snes implementation covers the
+  title, overworld and levels, but not every possible visual edge case in the
+  game has been exhaustively play-tested. Please report reproducible issues.
+- **Optional extra artwork.** Separate Luigi graphics are an optional upstream
+  feature; those files are not included.
+- **Fallback tree feature level.** `smw/` contains the earlier 4:3 build and
+  does not include the newer wide-build-only features (rumble, launch aspect
+  combo, new shortcuts). The 16:9 wide build is the primary target.
+- **Diagnostic snapshots.** The upstream self-check can write
+  `saves/smw-bug-*.sav`; they are diagnostics and are safe to remove.
+- **Only the PS5 path is maintained.** The upstream PC/Switch project files
+  remain in the game trees but are not part of this port's test coverage.
+- **Release installation requires a homebrew loader.** This is not a PSN
+  package or a retail install; it is a folder under `/data/homebrew`.
+- **Hands-on feature verification.** The base 16:9 port, 4K/60 output,
+  controller, audio and saves were verified on hardware. The newer rumble,
+  shortcut and launch-combo additions are included in the wide build; test
+  them on your setup and report what you find.
+
+## Build from source
+
+### Build environment
+
+The build uses a Linux container image named `rush2-ps5-build` with:
+
+- the PS5 payload SDK (prospero toolchain) — the platform layer is
+  GPL-3.0;
+- PS5_Vulkan at commit `5b5e4fc2d80f` (RADV/Mesa and the payload SDK fork);
+- PacBrew v0.40.2 (SDL2 2.30.12 and the console sysroot);
+- `ps5-native-tool` and `runtime/libc.prx`.
+
+The recipe is in [`docker/`](docker/README.md):
+
+```sh
+docker build --build-arg JOBS=3 -t rush2-ps5-build docker/
+```
+
+The first build takes roughly 45–75 minutes and produces a 5–6 GB image. The
+scripts assume `RADV_ROOT=/opt/ps5/PS5_Vulkan` and
+`PACBREW=/opt/pacbrew/user/homebrew` inside the image.
+
+### Build the title
+
+From the repository root:
+
+```sh
+# 16:9 widescreen build
+docker run --rm -v "$PWD:$PWD" -w "$PWD" rush2-ps5-build bash ps5/build-wide.sh
+
+# 4:3 fallback build
+docker run --rm -v "$PWD:$PWD" -w "$PWD" rush2-ps5-build bash ps5/build-ps5.sh
+```
+
+Outputs:
+
+- `dist-wide/PPSA99451/` — widescreen title folder;
+- `dist/PPSA99451/` — 4:3 fallback title folder.
+
+Extract your own assets into the matching game tree first (see
+[Extract your own game data](#extract-your-own-game-data)); the build scripts
+copy the asset file into the title folder if it is present. The output folder
+also contains `licenses/`, which the build script copies from the repository.
+
+The build scripts compile with `prospero-clang`, link against RADV, the SDK and
+PacBrew through `ps5/link-smw.sh`, convert and sign the ELF with
+`ps5-native-tool`, and lay out the title folder.
+
+## Release packaging
+
+`scripts/make-release.sh` creates a release zip from a built title folder:
+
+```sh
+scripts/make-release.sh                 # dist-wide/PPSA99451 -> releases/
+scripts/make-release.sh dist/PPSA99451  # 4:3 fallback
+```
+
+The zip contains the title as a `PPSA99451/` folder and an `extract/` folder
+with the matching asset extractor. It never contains `smw_assets.dat`, a ROM,
+saves, logs or screenshots; the script refuses to finish if it finds any of
+those. A `.sha256` file can be generated beside it. The release assets on the
+Releases page are built this way.
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
 | `wide/` | wide-snes-NX game source with the PS5 changes applied |
-| `smw/` | snesrev/smw game source with the PS5 changes applied (4:3 build) |
-| `ps5/` | PS5 platform layer: POSIX shims, logging, Vulkan 2D presenter, SDK link recipe, build scripts, title metadata and icon |
+| `smw/` | snesrev/smw game source with the PS5 changes applied (4:3 fallback) |
+| `ps5/` | PS5 platform layer: POSIX shims, logging, Vulkan 2D presenter, SDK link recipe, build scripts, title metadata, icon and licences |
 | `docker/` | Recipe for the reproducible PS5 build image (`rush2-ps5-build`) |
-| `scripts/make-release.sh` | Builds a release zip with the signed title but without game data |
-| `patches/wide-ps5.patch`, `patches/smw-ps5.patch` | The PS5-specific source changes against the upstream game trees |
+| `scripts/make-release.sh` | Builds a release zip with the title, licences and extractor, but no game data |
+| `patches/wide-ps5.patch`, `patches/smw-ps5.patch` | PS5-specific source changes against the upstream game trees |
 | `ps5/LICENSES/`, `THIRD_PARTY_NOTICES.md` | Third-party licence texts and credits |
 
 No ROMs, extracted graphics/audio, screenshots, signed titles or save files are
-tracked. The screenshots and Switch artwork from upstream are deliberately
-excluded; the PS5 icon in this repository is original artwork. The tile icon
-used on the developer's PS5 is game artwork taken from their own ROM and is not
-published here.
-
-## Build requirements
-
-- A Linux container with the **PS5 payload SDK** (prospero toolchain),
-  **PS5_Vulkan/RADV** built as a PS5 static archive, and the **PacBrew** sysroot
-  with SDL2. The tested environment is the `rush2-ps5-build` image used by the
-  Crimson Skies / JSRF / PS5_Burnout3 homebrew ports, with:
-
-  - `RADV_ROOT=/opt/ps5/PS5_Vulkan`
-    (PS5_Vulkan at commit `5b5e4fc2d80f`, payload SDK v0.42 fork,
-    RADV release archive, `ps5-native-tool`, `runtime/libc.prx`)
-  - `PACBREW=/opt/pacbrew/user/homebrew` (PacBrew v0.40.2, SDL2 2.30.12)
-  - Docker: `rush2-ps5-build` (build it with
-    `docker build --build-arg JOBS=3 -t rush2-ps5-build docker/`; see
-    `docker/README.md`).
-
-  The image recipe is in `docker/`. It is the standard PS5 Vulkan/SDL homebrew
-  stack built from [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) and
-  [PacBrew](https://github.com/ps5-payload-dev/pacbrew-repo), adapted from the
-  Crimson Skies / Perfect Eye build recipe; the link scripts here are adapted
-  from the Crimson Skies / PS5_Burnout3 projects.
-
-- A jailbroken PS5 to run the signed title (`kstuff` + ShadowMountPlus or an
-  equivalent loader) and ps5upload/elfldr, or any tool that can copy the title
-  folder to `/data/homebrew/`.
-
-## Build, sign and package
-
-From the repository root on a machine with Docker:
-
-```sh
-# once: build the PS5 environment image
-docker build --build-arg JOBS=3 -t rush2-ps5-build docker/
-
-# 16:9 widescreen build (the current target)
-docker run --rm -v "$PWD:$PWD" -w "$PWD" rush2-ps5-build bash ps5/build-wide.sh
-
-# 4:3 snesrev/smw build (fallback)
-docker run --rm -v "$PWD:$PWD" -w "$PWD" rush2-ps5-build bash ps5/build-ps5.sh
-```
-
-Outputs:
-
-- `dist-wide/PPSA99451/` — widescreen title folder
-- `dist/PPSA99451/` — 4:3 title folder
-
-Each folder contains a signed `eboot.bin`, `sce_sys/param.json`,
-`sce_sys/icon0.png`, `sce_module/libc.prx`, `smw.ini`, a README and a
-`licenses/` folder, and `smw_assets.dat` if that build's asset file was
-generated.
-
-The build scripts compile the game for x86-64 with `prospero-clang`, link it
-against RADV/SDK/PacBrew through `ps5/link-smw.sh`, convert/sign the ELF with
-`ps5-native-tool`, and lay out the title folder.
-
-## Make a release zip without game data
-
-```sh
-scripts/make-release.sh                 # dist-wide/PPSA99451 -> releases/
-scripts/make-release.sh dist/PPSA99451  # the 4:3 title
-```
-
-The zip contains the signed title, configuration, original icon, README,
-licences and an `extract/` folder with the matching Python asset extractor.
-It **never** contains `smw_assets.dat`, a ROM, saves, logs or screenshots. The
-script refuses to finish if it finds any of those. Each user must make
-`smw_assets.dat` from their own ROM using the instructions below before the
-title can run.
-
-## Extract the game data from your own ROM
-
-The two game trees have slightly different asset tables, so use the matching
-script. No ROM is distributed, and after extraction the ROM is not needed at
-runtime.
-
-**From a release download:** unzip the release; it contains `PPSA99451/` and
-`extract/`:
-
-```sh
-cd extract
-python3 restool.py -r /path/to/'Super Mario World (USA).sfc'
-cp smw_assets.dat ../PPSA99451/
-```
-
-**From a source checkout, widescreen build:**
-
-```sh
-cp /path/to/'Super Mario World (USA).sfc' wide/smw.sfc
-(cd wide && python3 assets/restool.py)
-# wide/smw_assets.dat is now ready; the build script copies it into dist-wide/PPSA99451/
-```
-
-**From a source checkout, 4:3 build:**
-
-```sh
-cp /path/to/'Super Mario World (USA).sfc' smw/smw.sfc
-(cd smw && python3 assets/restool.py)
-```
-
-The US ROM must be unheadered, 524,288 bytes, SHA-1
-`6b47bb75d16514b6a476aa0c73a683a2a4c18765`.
-
-## Install on the PS5
-
-1. Download the latest `SuperMarioWorld-PS5-<version>.zip` from
-   [Releases](https://github.com/thesmokesession-bit/smw-ps5/releases/latest)
-   and unzip it (or build the title with the steps above). The release contains
-   one `PPSA99451` folder and an `extract/` folder, but no game data.
-2. Run the extractor as shown above and put `smw_assets.dat` in the
-   `PPSA99451` folder next to `eboot.bin`.
-3. Copy the whole `PPSA99451` folder to `/data/homebrew/PPSA99451` on the PS5
-   (ps5upload: upload the folder, then register/launch it; the title id is
-   `PPSA99451`, name "Super Mario World").
-4. Launch the title. Logs are written to `smw.log` and `smw_levels.log` in the
-   title folder; saves are in `saves/` beside the title.
-
-The title uses 3840×2160/59.94 Hz (`VK_KHR_display`) on a 60 Hz 4K display.
-The DualSense is player 1; the media remote is filtered out.
-
-## Configuration
-
-`smw.ini` is the normal game configuration. The settings that matter here:
-
-- `[Graphics] ExtendedAspectRatio = 71` — 16:9 (71 extra pixels each side,
-  398×224). Set `0` for the original 256×224 4:3 picture. Holding L1+R1 while
-  the title launches flips the aspect for that run without editing the file.
-- `[Graphics] NoSpriteLimits = 1` — needed by the wide-snes sprite range.
-- `[GamepadMap] EnableGamepad1 = true`, `EnableGamepad2 = true`; the `Controls`
-  line maps buttons to the SNES pad. Change any button name there to remap the
-  controller.
-- `[GamepadMap] Save = L3+R3`, `Load = L2+R2`, `VolumeUp = L3+DpadUp`,
-  `VolumeDown = L3+DpadDown` — the default save-state/volume shortcuts. The
-  button named last in a `+` combo is the trigger; for example save by holding
-  L3 and then pressing R3. Save/load target state slot 1.
-- `[General] DisableFrameDelay = 1` — the Vulkan FIFO present paces the frame.
-- `[Sound] AudioSamples = 512` — the low-latency buffer. Set it to 1024 (or the
-  upstream default 2048) if audio crackles on a particular setup.
-
-## Status and known limitations
-
-- The 512-sample audio path, rumble, save/load shortcuts and L1+R1 aspect combo
-  are part of the PS5 wide build. The original 4:3 fallback tree is kept at its
-  earlier feature level.
-- **4K/60 is the target.** The development display is 60 Hz; the console only
-  offers 59.94 Hz modes to this title. A 120 Hz mode would need a 120 Hz display
-  and presentation interpolation; it is not implemented.
-- The upstream snesrev self-check compares the native game to a reference SNES
-  execution and may write `saves/smw-bug-*.sav` snapshots if it sees a
-  divergence. These are diagnostic and do not stop play. They are not game
-  saves; the save is `saves/smw.srm`.
-- Widescreen support is the wide-snes implementation; other ROM revisions and
-  ROM hacks are not supported. Optional separate Luigi sprites need the files
-  described in `wide/luigi/README.md`, which are not included.
-- Only the PS5 build path is maintained here. The upstream PC/Switch build files
-  remain in the game trees but are not part of this port's test coverage.
+tracked. The upstream screenshots and Switch artwork are deliberately excluded.
+The PS5 icon in this repository and release is original artwork; no Nintendo
+artwork is redistributed.
 
 ## Credits and licences
 
 - **snesrev/smw** — snesrev, elzo_d (LakeSnes) and contributors, MIT.
 - **wide-snes-NX** — Wiredlainn, based on Vitor Vilela's *Super Mario World
-  Widescreen* and snesrev/smw, MIT. Its `THIRD_PARTY_NOTICES.md` and
-  `LICENSE.txt` are in `wide/`.
+  Widescreen* and snesrev/smw, MIT. Its `LICENSE.txt` and
+  `THIRD_PARTY_NOTICES.md` are in `wide/`.
 - **JSRF PS5 port** (jsrf-ps5) — Marice Lamain, MIT: the POSIX shim, memory
   wrappers, symbols map and linker-script pieces are adapted from it.
 - **Crimson Skies PS5 recompilation** — Ned Heller / sp00nznet, MIT: the PS5
-  install/title handling and Vulkan-loader shim structure come from it.
+  support handling and Vulkan-loader shim structure come from it.
 - **PS5_Burnout3** (griches, GPL-3.0) and **PS5_Vulkan** (mihawk-99,
-  GPL-3.0-or-later): the PS5 build stack and RADV link recipe that the build
-  scripts follow. **PacBrew SDL2** (zlib) supplies SDL2 for the console, and the
-  `docker/` recipe follows the Perfect Eye PS5 build stack.
-- The PS5 payload SDK's platform layer is GPL-3.0. The source in this
-  repository is MIT (or the upstream MIT licence noted above), but a **compiled
-  title links the GPL-3.0 platform layer and RADV, so distribute built titles
-  under GPL-3.0 and provide the corresponding source**. See
+  GPL-3.0-or-later): the PS5 build stack and RADV link recipe the build scripts
+  follow. **PacBrew SDL2** (zlib) supplies SDL2 for the console, and the
+  `docker/` recipe follows the **Perfect Eye** PS5 build stack.
+- **The PS5 payload SDK's platform layer is GPL-3.0.** The source in this
+  repository is MIT (or the upstream MIT licence noted above), but a compiled
+  title links the GPL-3.0 platform layer and RADV. Distribute built titles
+  under GPL-3.0 and provide the corresponding source. See
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and `ps5/LICENSES/`.
 
+The licence texts included with a built title are in the title's `licenses/`
+folder. The source repository contains the full build recipe.
+
+## Disclaimer
+
 Super Mario World and Nintendo are trademarks and copyrights of Nintendo. This
-is an unaffiliated preservation/interoperability project. No Nintendo game
-data, BIOS, firmware or keys are included or supplied.
+is an unaffiliated preservation/interoperability project. No Nintendo game data,
+BIOS, firmware, decryption keys or other copyrighted game files are included or
+supplied. Users must supply their own legally obtained ROM and extract the data
+themselves.
