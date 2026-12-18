@@ -1,0 +1,29 @@
+# Game data and local test artifacts (never commit)
+*.sfc
+*.smc
+*.srm
+*.sav
+*.bps
+smw_assets.dat
+smw_assets.bps
+saves/
+*.log
+
+# Build output, deployments, local tools and references
+build-*/
+dist-*/
+reference/
+personal/
+PLAN.md
+
+# Game art / screenshots from upstream or extracted from the ROM
+wide/docs/screenshots/
+wide/src/platform/switch/icon.jpg
+smw/src/platform/switch/icon.jpg
+
+# macOS / Python
+.DS_Store
+__pycache__/
+*.pyc
+
+dist/

@@ -1,0 +1,30 @@
+.DS_Store
+*.dSYM
+/.vs/
+/packages/
+/saves/
+*.o
+/smw
+/build/
+/smw.sfc
+SDL2.dll
+/smw.exe
+/glsl-shaders/
+/dis/
+/work
+smw_assets.dat
+__pycache__
+/enhanced/
+*.sfc
+# built files and local game data (never commit these)
+/luigi/*.bin
+smw_levels.log
+smw_log.txt
+/switch/smw/smw.sfc
+/switch/smw/smw_assets.dat
+/switch/smw/saves/
+/switch/smw/luigi/
+
+# the built .nro is a release asset, never a source file
+/switch/smw/smw.nro
+*.nro

@@ -1,0 +1,304 @@
+diff --git a/src/common_cpu_infra.c b/src/common_cpu_infra.c
+index 478642d..0feebed 100644
+--- a/src/common_cpu_infra.c
++++ b/src/common_cpu_infra.c
+@@ -299,7 +299,7 @@ Snes *SnesInit(const uint8 *data, int data_size) {
+ void SaveBugSnapshot() {
+   if (!g_debug_flag && g_got_mismatch_count == 0) {
+     char buffer[64];
+-    snprintf(buffer, sizeof(buffer), "saves/%s-bug-%d.sav", g_rtl_game_info->title, (int)time(NULL));
++    snprintf(buffer, sizeof(buffer), SMW_PATH_PREFIX "saves/%s-bug-%d.sav", g_rtl_game_info->title, (int)time(NULL));
+     RtlSaveSnapshot(buffer, true);
+   }
+   g_got_mismatch_count = 5 * 60;
+diff --git a/src/common_rtl.c b/src/common_rtl.c
+index 4556a34..42dd53d 100644
+--- a/src/common_rtl.c
++++ b/src/common_rtl.c
+@@ -483,7 +483,7 @@ void SmwLoadNextPlaybackSnapshot() {
+   char name[128];
+   for (int i = 0; i < 100; i++) {
+     g_playback_ctr++;
+-    sprintf(name, "saves/playthrough/%d_%d.sav", g_playback_ctr >> 1, (g_playback_ctr & 1) + 1);
++    sprintf(name, SMW_PATH_PREFIX "saves/playthrough/%d_%d.sav", g_playback_ctr >> 1, (g_playback_ctr & 1) + 1);
+     FILE *f = fopen(name, "rb");
+     if (f) {
+       printf("Playthrough %s\n", name);
+@@ -505,12 +505,12 @@ void RtlSaveLoad(int cmd, int slot) {
+     int i = slot - 256;
+     if (cmd == kSaveLoad_Save || i >= sizeof(kBugSaves) / sizeof(kBugSaves[0]))
+       return;
+-    sprintf(name, "saves/%s.sav", kBugSaves[i]);
++    sprintf(name, SMW_PATH_PREFIX "saves/%s.sav", kBugSaves[i]);
+   } else {
+     if (game_id == kGameID_SMW)
+-      sprintf(name, "saves/save%d.sav", slot);
++      sprintf(name, SMW_PATH_PREFIX "saves/save%d.sav", slot);
+     else
+-      sprintf(name, "saves/%s_save%d.sav", g_rtl_game_info->title, slot);
++      sprintf(name, SMW_PATH_PREFIX "saves/%s_save%d.sav", g_rtl_game_info->title, slot);
+   }
+   printf("*** %s slot %d: %s\n",
+     cmd == kSaveLoad_Save ? "Saving" : cmd == kSaveLoad_Load ? "Loading" : "Replaying", slot, name);
+@@ -791,7 +791,7 @@ void RtlCheat(char c) {
+ 
+ void RtlReadSram(void) {
+   char filename[64];
+-  snprintf(filename, sizeof(filename), "saves/%s.srm", g_rtl_game_info->title);
++  snprintf(filename, sizeof(filename), SMW_PATH_PREFIX "saves/%s.srm", g_rtl_game_info->title);
+   FILE *f = fopen(filename, "rb");
+   if (f) {
+     if (fread(g_sram, 1, g_sram_size, f) != g_sram_size)
+@@ -804,8 +804,8 @@ void RtlReadSram(void) {
+ 
+ void RtlWriteSram(void) {
+   char filename[64], filename_bak[64];
+-  snprintf(filename, sizeof(filename), "saves/%s.srm", g_rtl_game_info->title);
+-  snprintf(filename_bak, sizeof(filename_bak), "saves/%s.srm.bak", g_rtl_game_info->title);
++  snprintf(filename, sizeof(filename), SMW_PATH_PREFIX "saves/%s.srm", g_rtl_game_info->title);
++  snprintf(filename_bak, sizeof(filename_bak), SMW_PATH_PREFIX "saves/%s.srm.bak", g_rtl_game_info->title);
+   rename(filename, filename_bak);
+   FILE *f = fopen(filename, "wb");
+   if (f) {
+diff --git a/src/main.c b/src/main.c
+index da046dd..e55c79e 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -25,6 +25,9 @@
+ #include "smw_spc_player.h"
+ 
+ #include "snes/snes.h"
++#ifdef __PROSPERO__
++#include "vk_present.h"
++#endif
+ #ifdef __SWITCH__
+ #include "switch_impl.h"
+ #endif
+@@ -93,13 +96,17 @@ static GamepadInfo g_gamepad[2];
+ extern Snes *g_snes;
+ 
+ void NORETURN Die(const char *error) {
++#ifndef __PROSPERO__
+   SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, kWindowTitle, error, NULL);
++#endif
+   fprintf(stderr, "Error: %s\n", error);
+   exit(1);
+ }
+ 
+ void Warning(const char *error) {
++#ifndef __PROSPERO__
+   SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, kWindowTitle, error, NULL);
++#endif
+   fprintf(stderr, "Warning: %s\n", error);
+ }
+ 
+@@ -324,6 +331,61 @@ static const struct RendererFuncs kSdlRendererFuncs = {
+   &SdlRenderer_EndDraw,
+ };
+ 
++#ifdef __PROSPERO__
++static SmwVk g_ps5_vk;
++static uint8_t g_ps5_frame[256 * 4 * 240];
++static int g_ps5_frame_w, g_ps5_frame_h;
++static uint32_t g_ps5_log_frames, g_ps5_log_ms;
++extern int __real_fflush(FILE *);
++
++static bool Ps5Renderer_Init(SDL_Window *window) {
++  (void)window;
++  if (smw_vk_present_init(&g_ps5_vk, 0, 3840, 2160) != 0) {
++    fprintf(stderr, "[SMW] Vulkan presenter init failed\n");
++    return false;
++  }
++  return true;
++}
++
++static void Ps5Renderer_Destroy(void) {
++  smw_vk_present_destroy(&g_ps5_vk);
++}
++
++static void Ps5Renderer_BeginDraw(int width, int height, uint8 **pixels, int *pitch) {
++  if (width > 256) width = 256;
++  if (height > 240) height = 240;
++  g_ps5_frame_w = width;
++  g_ps5_frame_h = height;
++  *pixels = g_ps5_frame;
++  *pitch = width * 4;
++}
++
++static void Ps5Renderer_EndDraw(void) {
++  int r = smw_vk_present_frame(&g_ps5_vk, g_ps5_frame, g_ps5_frame_w, g_ps5_frame_h,
++                               g_ps5_frame_w * 4, 1);
++  if (r != 0 && r != -2)
++    fprintf(stderr, "[SMW] Vulkan present failed: %d (last %u)\n", r, g_ps5_vk.last_result);
++  g_ps5_log_frames++;
++  uint32_t now = SDL_GetTicks();
++  if (g_ps5_log_ms == 0) g_ps5_log_ms = now;
++  if (now - g_ps5_log_ms >= 5000) {
++    fprintf(stderr, "[SMW] presented %u frames in %u ms (%.2f fps)\n",
++            g_ps5_log_frames, (unsigned)(now - g_ps5_log_ms),
++            g_ps5_log_frames * 1000.0 / (double)(now - g_ps5_log_ms));
++    __real_fflush(stderr);
++    g_ps5_log_frames = 0;
++    g_ps5_log_ms = now;
++  }
++}
++
++static const struct RendererFuncs kPs5RendererFuncs = {
++  &Ps5Renderer_Init,
++  &Ps5Renderer_Destroy,
++  &Ps5Renderer_BeginDraw,
++  &Ps5Renderer_EndDraw,
++};
++#endif
++
+ 
+ void MkDir(const char *s) {
+ #if defined(_WIN32)
+@@ -334,11 +396,23 @@ void MkDir(const char *s) {
+ }
+ 
+ #undef main
++#ifdef SMW_PS5_SMOKE
++void ps5_smoke(void);
++#endif
+ int main(int argc, char** argv) {
++#ifdef SMW_PS5_SMOKE
++  ps5_smoke();
++  return 0;
++#endif
+ #ifdef __SWITCH__
+   SwitchImpl_Init();
+ #endif
+   argc--, argv++;
++#ifdef __PROSPERO__
++  static char *ps5_argv[1] = { NULL };
++  argc = 0;
++  argv = ps5_argv;
++#endif
+   const char *config_file = NULL;
+   if (argc >= 2 && strcmp(argv[0], "--config") == 0) {
+     config_file = argv[1];
+@@ -350,6 +424,9 @@ int main(int argc, char** argv) {
+     g_debug_flag = true;
+     argc -= 1, argv += 1;
+   }
++#ifdef __PROSPERO__
++  config_file = "/app0/smw.ini";
++#endif
+   ParseConfigFile(config_file);
+ 
+   LoadAssets();
+@@ -383,6 +460,11 @@ int main(int argc, char** argv) {
+     g_config.audio_samples = kDefaultSamples;
+ 
+   SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
++#ifdef __PROSPERO__
++  /* No PS5 SDL video (its keyboard init faults); the window is a dummy that
++     carries SDL's event/controller plumbing.  Output is Vulkan. */
++  SDL_SetHint(SDL_HINT_VIDEODRIVER, "dummy");
++#endif
+ 
+   // set up SDL
+   if(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
+@@ -394,12 +476,17 @@ int main(int argc, char** argv) {
+   int window_width = custom_size ? g_config.window_width : g_current_window_scale * g_snes_width;
+   int window_height = custom_size ? g_config.window_height : g_current_window_scale * g_snes_height;
+ 
++#ifdef __PROSPERO__
++  g_win_flags &= ~SDL_WINDOW_OPENGL;
++  g_renderer_funcs = kPs5RendererFuncs;
++#else
+   if (g_config.output_method == kOutputMethod_OpenGL) {
+     g_win_flags |= SDL_WINDOW_OPENGL;
+     OpenGLRenderer_Create(&g_renderer_funcs);
+   } else {
+     g_renderer_funcs = kSdlRendererFuncs;
+   }
++#endif
+ 
+   if (argv[0]) {
+     size_t size;
+@@ -465,9 +552,16 @@ error_reading:;
+   PpuBeginDrawing(g_snes->ppu, g_pixels, 256 * 4, 0);
+   PpuBeginDrawing(g_my_ppu, g_my_pixels, 256 * 4, 0);
+ 
++#ifdef __PROSPERO__
++  MkDir("/app0");
++  MkDir("/app0/saves");
++  if (g_config.save_playthrough)
++    MkDir("/app0/saves/playthrough");
++#else
+   if (g_config.save_playthrough)
+     MkDir("playthrough");
+   MkDir("saves");
++#endif
+     
+   RtlReadSram();
+ 
+@@ -767,11 +861,18 @@ static void OpenOneGamepad(int i) {
+       return;
+     }
+ 
++    const char *controller_name = SDL_GameControllerName(controller);
++    if (controller_name && strstr(controller_name, "Remote Control")) {
++      fprintf(stderr, "[SMW] ignoring media remote joystick %d '%s'\n", i, controller_name);
++      SDL_GameControllerClose(controller);
++      return;
++    }
++
+     uint32 joystick_id = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
+     if (GetGamepadInfo(joystick_id))
+       return;
+ 
+-    uint8 scan_order[3] = { SDL_GameControllerGetPlayerIndex(controller), 0, 1 };
++    uint8 scan_order[3] = { 0, (uint8)SDL_GameControllerGetPlayerIndex(controller), 1 };
+ 
+     int found_idx = -1;
+     for (int i = 0; i < 3; i++) {
+@@ -782,6 +883,10 @@ static void OpenOneGamepad(int i) {
+       }
+     }
+ 
++    fprintf(stderr, "[SMW] joystick %d '%s' instance %u player_index %d -> player %d (enable %d,%d)\n",
++            i, SDL_GameControllerName(controller), (unsigned)joystick_id,
++            SDL_GameControllerGetPlayerIndex(controller), found_idx + 1,
++            (int)g_config.enable_gamepad[0], (int)g_config.enable_gamepad[1]);
+     printf("Found controller '%s' assigning to player %d\n", SDL_GameControllerName(controller), found_idx + 1);
+     if (found_idx >= 0) {
+       GamepadInfo *gi = &g_gamepad[found_idx];
+@@ -897,6 +1002,9 @@ static bool VerifyAssetsFile(const uint8 *data, size_t length) {
+ }
+ 
+ static const char *kAssetFileCandidates[] = {
++#ifdef __PROSPERO__
++  "/app0/smw_assets.dat",
++#endif
+   "smw_assets.dat",
+   "assets/smw_assets.dat"
+ };
+@@ -904,7 +1012,7 @@ static const char *kAssetFileCandidates[] = {
+ static void LoadAssets() {
+   size_t length = 0;
+   uint8 *data = NULL;
+-  for (int i = 0; i < 2 && data == NULL; i++)
++  for (int i = 0; i < (int)(sizeof(kAssetFileCandidates) / sizeof(kAssetFileCandidates[0])) && data == NULL; i++)
+     data = ReadWholeFile(kAssetFileCandidates[i], &length);
+ 
+   if (!data) {
+diff --git a/src/types.h b/src/types.h
+index 0c024ae..d9473af 100644
+--- a/src/types.h
++++ b/src/types.h
+@@ -1,6 +1,12 @@
+ #ifndef SM_TYPES_H_
+ #define SM_TYPES_H_
+ 
++#if defined(__PROSPERO__)
++#define SMW_PATH_PREFIX "/app0/"
++#else
++#define SMW_PATH_PREFIX ""
++#endif
++
+ #pragma warning(disable: 4244)
+ 
+ #include <stdint.h>
