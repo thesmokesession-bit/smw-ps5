@@ -28,6 +28,7 @@
 #include "snes/snes.h"
 #ifdef __PROSPERO__
 #include "vk_present.h"
+#include "rom_extract.h"
 #endif
 #ifdef __SWITCH__
 #include "switch_impl.h"
@@ -735,6 +736,9 @@ int main(int argc, char** argv) {
   ParseConfigFile(config_file);
   printf("T: config parsed\n");
 
+#ifdef __PROSPERO__
+  ps5_rom_extract_ensure_assets();
+#endif
   LoadAssets();
   LuigiLoad();
   printf("T: assets loaded\n");
@@ -1396,7 +1400,11 @@ static void LoadAssets() {
 
     bps = ReadWholeFile("smw_assets.bps", &bps_length);
     if (!bps)
+#ifdef __PROSPERO__
+      Die("Failed to read smw_assets.dat. Put your US Super Mario World ROM in /app0/rom/ (for example smw.sfc) and launch again.");
+#else
       Die("Failed to read smw_assets.dat. Please see the README for information about how you get this file.");
+#endif
     
     bps_src = ReadWholeFile("smw.sfc", &bps_src_length);
     if (!bps_src)

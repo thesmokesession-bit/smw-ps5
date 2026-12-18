@@ -15,11 +15,11 @@ The game code runs compiled for the PS5's x86-64 CPU. The SNES CPU and PPU are
 not emulated. Video goes through a purpose-built Vulkan presenter using
 PS5_Vulkan/RADV and `VK_KHR_display`; audio and controllers use PacBrew SDL2.
 
-**No ROM or extracted game data is included** in this repository or in the
-release. The only Super Mario World artwork included is the 512×512
-home-screen icon. You must own a US Super Mario World ROM and extract the
-game's levels, graphics and audio into `smw_assets.dat` yourself. The release
-archive includes the extractor; it does not include a ROM.
+**No game data is included** in this repository or in the release. You must
+own a US Super Mario World ROM. Put it in the title's `rom/` folder and the
+title **builds `smw_assets.dat` from it on first launch** — no Python or PC
+extraction step is required to install the release. The only Super Mario World
+artwork included is the 512×512 home-screen icon.
 
 <p align="center"><b>No ROM, no extracted gameplay assets, no BIOS, firmware or
 keys are included or supplied. The title icon is the only game artwork
@@ -27,20 +27,21 @@ included.</b></p>
 
 | | |
 |---|---|
-| Title | Super Mario World (USA, unheadered) |
+| Title | Super Mario World (USA) |
 | PS5 title ID | `PPSA99451` |
-| Current release | 1.0.0 |
+| Current release | 1.1.0 |
 | Output | 3840×2160 at 59.94 Hz on a 4K 60 Hz display |
 | Game frame | 398×224, 16:9 widescreen, no stretching |
 | Tested on | Jailbroken PS5, firmware 13.60 |
-| ROM and extracted data | Not included — bring your own US ROM |
+| Game data | Not included — bring your own US ROM |
+| Asset build | Automatic on the PS5 from `PPSA99451/rom/` |
 
 ## Contents
 
 - [Features](#features)
 - [Requirements](#requirements)
 - [Install from a release](#install-from-a-release)
-- [Extract your own game data](#extract-your-own-game-data)
+- [Manual asset extraction (optional)](#manual-asset-extraction-optional)
 - [Controls and configuration](#controls-and-configuration)
 - [Saves, logs and updates](#saves-logs-and-updates)
 - [Troubleshooting](#troubleshooting)
@@ -52,6 +53,25 @@ included.</b></p>
 - [Credits and licences](#credits-and-licences)
 
 ## Features
+
+### Builds its own assets from your own ROM
+
+- Put your US Super Mario World ROM in the title's `rom/` folder (for
+  example `PPSA99451/rom/smw.sfc`).
+- On the first launch, the title reads the ROM, verifies its SHA-1, and builds
+  `smw_assets.dat` next to `eboot.bin`. The game then starts normally.
+- Later launches use the built `smw_assets.dat`; the ROM is not needed after
+  that, although keeping it lets the title rebuild if you delete
+  `smw_assets.dat`.
+- This extraction runs entirely on the PS5 inside the title. No Python, no PC
+  tool and no network connection is needed.
+- The title accepts an unheadered US `.sfc` (exactly 524,288 bytes) or an
+  `.smc` with the usual 512-byte copier header. Recommended filename:
+  `smw.sfc`. A zipped ROM is not read; unzip it first.
+- The release itself contains no ROM, no `smw_assets.dat` and no extracted
+  game data. The `rom/` folder has a `README.txt` with these instructions.
+- The title does not overwrite an existing `smw_assets.dat`. Delete that file
+  to force a rebuild from the ROM.
 
 ### Native execution
 
@@ -140,21 +160,23 @@ included.</b></p>
   The saved `.ini` value is not changed.
 - The repository still contains the earlier snesrev/smw 4:3 tree in `smw/`. It
   builds as the same `PPSA99451` title ID and is a fallback; it does not have
-  the wide build's newer features.
+  the wide build's newer features. Its asset extraction still has to be done
+  on a PC with the Python tool.
 
 ### Packaging and game data
 
 - The signed title, home-screen icon, title metadata, PS5 platform layer, build
   recipe and releases are included.
-- The release archive contains `PPSA99451/` and an `extract/` folder with the
-  Python asset extractor. It **never** contains a ROM, `smw_assets.dat`,
-  saves, logs or screenshots. The title folder includes the 512×512
-  home-screen icon; all in-game content comes from your own ROM.
-- The asset extractor validates the US ROM and produces the exact
-  `smw_assets.dat` the title expects. The extractor is source code, not game
-  data.
-- Anyone can make their own `smw_assets.dat` from their own ROM; the ROM is not
-  needed on the PS5.
+- The 16:9 release contains `PPSA99451/` with a `rom/README.txt`; no ROM, no
+  `smw_assets.dat`, no saves, logs, screenshots or extracted game data are in
+  the release.
+- The repository's source tree includes the Python extractor and a compact
+  auto-extraction recipe (`ps5/rom_asset_recipe.c`). The recipe contains only
+  ROM byte offsets, asset metadata and two decompression source addresses; it
+  does not contain the ROM or extracted game data.
+- Anyone can make their own assets from their own ROM. The title does this
+  automatically on the PS5; the Python tool remains for development and for
+  the 4:3 fallback.
 
 ## Requirements
 
@@ -171,76 +193,81 @@ included.</b></p>
 - A 4K/60 Hz display for the target mode; 1440p and 1080p modes are also
   offered by the presenter if the display does not offer 4K.
 
-**On your computer**
+**Your game data**
 
-- Python 3 to run the asset extractor. No extra Python packages are needed.
-- Your own **US Super Mario World ROM**:
-  - unheadered, exactly **524,288 bytes**;
+- Your own **US Super Mario World ROM**. The title validates its SHA-1 before
+  building the assets:
+  - recommended: unheadered `.sfc`, exactly **524,288 bytes**;
   - SHA-1 `6b47bb75d16514b6a476aa0c73a683a2a4c18765`;
+  - a `.smc` with the usual 512-byte copier header is also accepted;
   - legal ownership of the copy you use.
-- A way to download and unzip the release archive.
+- Put the ROM in `PPSA99451/rom/` before copying the title to the PS5, or add
+  it to `/data/homebrew/PPSA99451/rom/` later. The recommended filename is
+  `smw.sfc`.
+- **Python is not required** to install or run the release. Python 3 is only
+  needed for building the 4:3 fallback from source or for the optional manual
+  extraction.
 
-No ROM or extracted game data is in this repository or release; the
-home-screen icon is the only game artwork included. The archive does not
-contain a `.pkg`; it is a homebrew title folder that you copy to the console.
+No game data is in this repository or release; the home-screen icon is the
+only game artwork included. The archive does not contain a `.pkg`; it is a
+homebrew title folder that you copy to the console.
 
 ## Install from a release
 
-The signed release build is attached to the
+The latest signed build is attached to the
 [latest release](https://github.com/thesmokesession-bit/smw-ps5/releases/latest).
-The current asset is `SuperMarioWorld-PS5-1.0.0.zip`; newer releases may use a
-newer version number.
+At the time of writing it is version 1.1.0.
 
 ### 1. Download and verify
 
 Download both files from the release page:
 
-- `SuperMarioWorld-PS5-1.0.0.zip`
-- `SuperMarioWorld-PS5-1.0.0.zip.sha256`
+- `SuperMarioWorld-PS5-1.1.0.zip`
+- `SuperMarioWorld-PS5-1.1.0.zip.sha256`
 
 Verify the zip (optional but recommended). On macOS:
 
 ```sh
-shasum -a 256 -c SuperMarioWorld-PS5-1.0.0.zip.sha256
+shasum -a 256 -c SuperMarioWorld-PS5-1.1.0.zip.sha256
 ```
 
-On Linux, use `sha256sum -c SuperMarioWorld-PS5-1.0.0.zip.sha256` instead.
+On Linux, use `sha256sum -c SuperMarioWorld-PS5-1.1.0.zip.sha256` instead.
 
 ### 2. Unzip
 
-Unzip the archive into a folder of your choice. It contains exactly these two
-top-level items:
+Unzip the archive into a folder of your choice. It contains one top-level
+folder:
 
 ```text
 PPSA99451/     the PS5 title folder
-extract/       the Python asset extractor
 ```
 
-Do not rename `PPSA99451`; it must match the title ID. The title folder does
-not yet contain `smw_assets.dat`.
+Inside you will find `eboot.bin`, `smw.ini`, `sce_sys/`, `sce_module/`,
+`licenses/`, `README.txt` and a `rom/README.txt` placeholder. There is no
+`smw_assets.dat` and no `extract/` folder in the release.
 
-### 3. Extract the game data from your own ROM
+Do not rename `PPSA99451`; it must match the title ID.
 
-The release includes the extractor, so no source checkout is needed. From the
-unzipped release:
+### 3. Put your ROM in the title's rom/ folder
 
-```sh
-cd extract
-python3 restool.py -r "/path/to/Super Mario World (USA).sfc"
-cp smw_assets.dat ../PPSA99451/
+Copy your own US ROM into:
+
+```text
+PPSA99451/rom/
 ```
 
-The extractor writes `smw_assets.dat` in the current directory. Put that file
-in `PPSA99451/` next to `eboot.bin`. The expected file is **878,108 bytes**,
-SHA-256
-`19990236548945bf5085411c918e211b55c4377434d8d490dd643a6fa127e486`.
+The recommended name is `smw.sfc`:
 
-On Windows, use `python` instead of `python3` and quote the ROM path. If the
-extractor reports a ROM hash error, verify that the ROM is the US version above,
-unheadered and exactly 524,288 bytes. The ROM is used only for this extraction;
-it is not needed on the PS5.
+```text
+PPSA99451/rom/smw.sfc
+```
 
-### 4. Put the title on the PS5
+`.smc` with a 512-byte copier header is also accepted. The title also checks
+the common names `smw.smc`, `Super Mario World (USA).sfc` and
+`Super Mario World (USA).smc`. A zipped ROM is not read; unzip it first. Do not
+rename `PPSA99451`.
+
+### 4. Transfer the title to the PS5
 
 The title folder must end up at:
 
@@ -253,8 +280,9 @@ It must contain at least:
 ```text
 PPSA99451/
   eboot.bin
-  smw_assets.dat
   smw.ini
+  rom/
+    smw.sfc          your own ROM (the name can differ)
   sce_module/libc.prx
   sce_sys/param.json
   sce_sys/icon0.png
@@ -270,61 +298,87 @@ Copy the whole `PPSA99451` folder there; do not copy only its contents into
 - **Using an FTP client or homebrew installer:** copy the folder to
   `/data/homebrew/PPSA99451`, then refresh/re-register the homebrew list so the
   home screen picks it up.
-- Keep `smw_assets.dat` next to `eboot.bin`. The title cannot start without it.
 
-### 5. Launch
+### 5. Launch and let it build the assets
 
-Start **Super Mario World** from the home screen. On first launch you should see
-the game's title screen in 16:9. The title creates `saves/`, `smw.log` and
-`smw_levels.log` in `/data/homebrew/PPSA99451/`.
+Start **Super Mario World** from the home screen.
 
-If the home-screen icon is stale after replacing the title folder, re-register
-the title or refresh the homebrew list. The icon in this repository and release
-is the 512×512 home-screen icon. To use a different one, replace
-`sce_sys/icon0.png` with your own 512×512 PNG and re-register.
+On the first launch, with `smw_assets.dat` absent, the title:
 
-### 6. Updating
+1. finds the ROM in `rom/`;
+2. verifies its SHA-1;
+3. rebuilds `smw_assets.dat` (878,108 bytes) next to `eboot.bin`;
+4. starts the game.
 
-When a newer release is available, replace the title files but keep:
+The screen may stay black for a moment while the assets are built; the
+progress is logged in `/data/homebrew/PPSA99451/smw.log` as:
 
-- `smw_assets.dat` (your extracted data);
-- `saves/` (your game saves and save states).
+```text
+[SMW] building smw_assets.dat from /app0/rom/smw.sfc
+[SMW] wrote /app0/smw_assets.dat
+```
 
-Back up `saves/` first. You do not need to re-extract the assets unless the
-release notes say the asset format changed.
+Later launches use the built `smw_assets.dat` and start immediately. The ROM
+stays in `rom/`; you can remove it after the first build, or keep it so the
+title can rebuild if you delete `smw_assets.dat`. To force a rebuild, delete
+`smw_assets.dat` and launch again.
+
+If `smw_assets.dat` is absent and no usable ROM is found, the title exits and
+logs the reason. Put your US ROM in `rom/` and launch again.
+
+### 6. Updates
+
+When a newer release is available, replace the title files but preserve:
+
+- `rom/` (your ROM, so the title can rebuild assets);
+- `saves/` (your saves and save states).
+
+The release does not include `smw_assets.dat`; if it is absent after an
+update, the title rebuilds it from your ROM on the next launch. Back up
+`saves/` first.
 
 To uninstall, remove `/data/homebrew/PPSA99451` with your loader/FTP client.
-Back up `saves/` first if you may return to the game.
+Back up `saves/` first if you may return to the game. Save data is inside the
+title folder and is removed with it.
 
-## Extract your own game data
+The home-screen tile uses `sce_sys/icon0.png` (512×512 PNG). The repository and
+release include the project's icon; to use a different one, replace that file
+and re-register the title. If the tile icon is stale after replacing the title
+folder, re-register/refresh the homebrew list.
 
-This is the same procedure as step 3 above, with both the release and source
-checkout variants.
+## Manual asset extraction (optional)
 
-The two game trees have different asset tables, so use the extractor that
-matches the build:
+The normal release does **not** need this; the title builds `smw_assets.dat`
+itself. Use this if you are building or testing the 4:3 fallback, if you want
+a prebuilt asset file before uploading, or if you are working on the source.
 
-- **Release** (16:9 wide build): use `extract/restool.py` from the release zip,
-  as shown above.
-- **Source checkout, 16:9 wide build:**
+The Python extractor lives in the source tree (`wide/assets/restool.py` for
+the 16:9 build, `smw/assets/restool.py` for the 4:3 build). It is not included
+in the release archive. It requires Python 3 and your own US ROM.
 
-  ```sh
-  cp "/path/to/Super Mario World (USA).sfc" wide/smw.sfc
-  (cd wide && python3 assets/restool.py)
-  # wide/smw_assets.dat is now ready; ps5/build-wide.sh copies it into dist-wide/PPSA99451/
-  ```
+**16:9 source checkout:**
 
-- **Source checkout, 4:3 fallback build:**
+```sh
+cp "/path/to/Super Mario World (USA).sfc" wide/smw.sfc
+(cd wide && python3 assets/restool.py)
+# wide/smw_assets.dat is ready; ps5/build-wide.sh copies it into dist-wide/PPSA99451/
+```
 
-  ```sh
-  cp "/path/to/Super Mario World (USA).sfc" smw/smw.sfc
-  (cd smw && python3 assets/restool.py)
-  ```
+**4:3 source checkout:**
+
+```sh
+cp "/path/to/Super Mario World (USA).sfc" smw/smw.sfc
+(cd smw && python3 assets/restool.py)
+```
+
+A manually extracted `smw_assets.dat` can be placed next to `eboot.bin`; the
+title uses it if present and does not overwrite it. The wide build's
+`smw_assets.dat` is 878,108 bytes, SHA-256
+`19990236548945bf5085411c918e211b55c4377434d8d490dd643a6fa127e486`.
 
 The ROM must be the unheadered US ROM (524,288 bytes, SHA-1
-`6b47bb75d16514b6a476aa0c73a683a2a4c18765`). The generated file is
-`smw_assets.dat` (878,108 bytes for the wide build). No ROM or extracted game
-data is distributed.
+`6b47bb75d16514b6a476aa0c73a683a2a4c18765`). No ROM or extracted game data is
+distributed.
 
 ## Controls and configuration
 
@@ -419,14 +473,18 @@ separate in-game settings menu; edit `smw.ini` and relaunch.
   - Save-state files are also stored in `saves/`.
 - **Logs:** `/data/homebrew/PPSA99451/smw.log` and
   `/data/homebrew/PPSA99451/smw_levels.log`.
-  - `smw.log` contains startup messages, frame-rate reports, controller
-    detection and errors.
+  - `smw.log` contains startup messages, asset-build messages, frame-rate
+    reports, controller detection and errors.
   - `smw_levels.log` records level exits and deaths from the session.
 - **Diagnostic snapshots:** The upstream snesrev self-check may write
   `saves/smw-bug-*.sav` if it sees a native/reference divergence. Those are
   diagnostics, not the normal save; `saves/smw.srm` is the game save.
-- **Updates:** Replace the title files, keep `smw_assets.dat` and `saves/`.
-  Back up `saves/` first.
+- **Updates:** Replace the title files, keep `rom/`, `saves/` and optionally
+  `smw_assets.dat`. If `smw_assets.dat` is absent, the title rebuilds it from
+  the ROM on the next launch. Back up `saves/` first.
+- **Rebuilding assets:** Delete `smw_assets.dat` and launch. The title rebuilds
+  it from `rom/`. A missing ROM after deletion prevents the title from
+  starting.
 - **Backups:** Copy the `saves/` folder somewhere safe. Save data is inside the
   title folder and is removed if you delete the folder.
 
@@ -439,20 +497,26 @@ separate in-game settings menu; edit `smw.ini` and relaunch.
   folder after uploading it.
 - If you replaced the icon, re-register to refresh the cached tile.
 
-**The title starts but cannot load the game**
-- Make sure `smw_assets.dat` is in `/data/homebrew/PPSA99451/` next to
-  `eboot.bin`.
-- Check `smw.log` for the failure reason.
-- Re-extract from the unheadered US ROM and verify the file size and SHA-256
-  above.
+**The title exits on first launch / says it cannot read smw_assets.dat**
+- Put your own US Super Mario World ROM in `/data/homebrew/PPSA99451/rom/`.
+  The recommended path is `rom/smw.sfc`.
+- Make sure the ROM is unheadered (524,288 bytes) or an `.smc` with the usual
+  512-byte header, and is not a ZIP.
+- Check `smw.log` for `[SMW] building smw_assets.dat...` and any SHA-1 error.
+- The title verifies the US ROM hash. Other regions and ROM hacks are not
+  supported.
+- If the ROM has a different name, rename it to `smw.sfc` (or use one of the
+  names the title checks) and launch again.
 
-**Asset extraction fails**
-- Verify the ROM is the US version, unheadered, 524,288 bytes, SHA-1
-  `6b47bb75d16514b6a476aa0c73a683a2a4c18765`.
-- Run `python3 restool.py -r "..."` from the `extract/` directory.
-- On Windows use `python` instead of `python3` and quote the path.
-- The extractor uses only Python 3's standard library; no `pip install` is
-  required.
+**The ROM is not picked up**
+- The title checks `smw.sfc`, `smw.smc`, `Super Mario World (USA).sfc` and
+  `Super Mario World (USA).smc` in `rom/`. Use `smw.sfc` if in doubt.
+- Ensure the path is `/data/homebrew/PPSA99451/rom/`, not beside the folder.
+
+**A previous smw_assets.dat is being used**
+- The title uses an existing `smw_assets.dat` and does not rebuild it. Delete
+  it (back it up first) and relaunch to rebuild from the ROM.
+- If no ROM is present when you delete it, copy the ROM back before launching.
 
 **Audio crackles**
 - Raise `AudioSamples` in `smw.ini` from `512` to `1024` (or `2048`) and
@@ -473,8 +537,7 @@ separate in-game settings menu; edit `smw.ini` and relaunch.
 
 **I need 120 fps / 4K120**
 - Not implemented. The game and port target 60 fps, and the tested display and
-  console mode are 59.94 Hz. See
-  [Known limitations](#known-limitations).
+  console mode are 59.94 Hz. See [Known limitations](#known-limitations).
 
 **The rumble does not feel right**
 - Rumble currently fires only on landing and when Mario is hurt. It uses the
@@ -495,15 +558,22 @@ This is a native port, not an emulator.
   widen the HUD/overworld/title handling, expand sprite slots and OAM, and
   enlarge screen-relative ranges. The game's levels, physics and saves are the
   original game.
+- **Automatic asset building:** `ps5/rom_asset_recipe.c` is generated by
+  `ps5/tools/gen_rom_asset_recipe.py` from the snesrev Python extractor's
+  output for the US ROM. It records 178 assets, 1,308 byte-copy operations and
+  the two compressed graphics streams (`kGfx32` and `kGfx33`) that need the
+  game's LZ decompressor. On first launch, `ps5/rom_extract.c` verifies the
+  ROM's SHA-1 and assembles the asset file. The recipe contains no ROM or
+  extracted game data; it only refers to ROM offsets and structural metadata.
 - **Audio and input:** PacBrew SDL2 provides the PS5 audio and controller
   drivers. The title uses SDL2's SceAudioOut and ScePad paths.
 - **PS5 layer:** the POSIX/getcwd/environment wrappers, logging setup, link
   recipe, Vulkan loader shim and title packaging live in `ps5/`. The title is
   converted and fake-signed with `ps5-native-tool`.
-- **Build environment:** the `docker/` recipe builds the tested `rush2-ps5-build`
-  environment from public sources (PS5_Vulkan, the PS5 payload SDK, PacBrew,
-  Mesa/RADV and the PS5 homebrew toolchain). The build scripts are adapted from
-  the Crimson Skies / JSRF / PS5_Burnout3 work.
+- **Build environment:** the `docker/` recipe builds the tested
+  `rush2-ps5-build` environment from public sources (PS5_Vulkan, the PS5
+  payload SDK, PacBrew, Mesa/RADV and the PS5 homebrew toolchain). The build
+  scripts are adapted from the Crimson Skies / JSRF / PS5_Burnout3 work.
 - **Save-state and volume shortcuts, rumble and the launch aspect combo** are
   additions in this port (wide build). The save-state feature itself comes from
   snesrev/smw.
@@ -513,15 +583,17 @@ This is a native port, not an emulator.
 - **No 120 fps mode.** The target display is 60 Hz and the console offered only
   59.94 Hz modes to this title. 4K/60 is the target.
 - **US ROM only.** Other regions and ROM hacks are not supported by the
-  included wide extractor; its hash check expects the US ROM.
+  included US extractor recipe; its hash check expects the US ROM.
+- **The 4:3 fallback is not automatic.** `smw/` contains the earlier 4:3 build;
+  it does not include the new auto-extraction or the wide-build-only features.
+  Its assets still need the Python extractor on a PC.
+- **First launch may show a black screen briefly** while `smw_assets.dat` is
+  built from the ROM. Progress is written to `smw.log`.
 - **Widescreen engine coverage.** The wide-snes implementation covers the
   title, overworld and levels, but not every possible visual edge case in the
   game has been exhaustively play-tested. Please report reproducible issues.
 - **Optional extra artwork.** Separate Luigi graphics are an optional upstream
   feature; those files are not included.
-- **Fallback tree feature level.** `smw/` contains the earlier 4:3 build and
-  does not include the newer wide-build-only features (rumble, launch aspect
-  combo, new shortcuts). The 16:9 wide build is the primary target.
 - **Diagnostic snapshots.** The upstream self-check can write
   `saves/smw-bug-*.sav`; they are diagnostics and are safe to remove.
 - **Only the PS5 path is maintained.** The upstream PC/Switch project files
@@ -529,9 +601,9 @@ This is a native port, not an emulator.
 - **Release installation requires a homebrew loader.** This is not a PSN
   package or a retail install; it is a folder under `/data/homebrew`.
 - **Hands-on feature verification.** The base 16:9 port, 4K/60 output,
-  controller, audio and saves were verified on hardware. The newer rumble,
-  shortcut and launch-combo additions are included in the wide build; test
-  them on your setup and report what you find.
+  controller, audio, saves and on-console asset build were verified on
+  hardware. The newer rumble, shortcut and launch-combo additions are included
+  in the wide build; test them on your setup and report what you find.
 
 ## Build from source
 
@@ -539,8 +611,7 @@ This is a native port, not an emulator.
 
 The build uses a Linux container image named `rush2-ps5-build` with:
 
-- the PS5 payload SDK (prospero toolchain) — the platform layer is
-  GPL-3.0;
+- the PS5 payload SDK (prospero toolchain) — the platform layer is GPL-3.0;
 - PS5_Vulkan at commit `5b5e4fc2d80f` (RADV/Mesa and the payload SDK fork);
 - PacBrew v0.40.2 (SDL2 2.30.12 and the console sysroot);
 - `ps5-native-tool` and `runtime/libc.prx`.
@@ -572,10 +643,25 @@ Outputs:
 - `dist-wide/PPSA99451/` — widescreen title folder;
 - `dist/PPSA99451/` — 4:3 fallback title folder.
 
-Extract your own assets into the matching game tree first (see
-[Extract your own game data](#extract-your-own-game-data)); the build scripts
-copy the asset file into the title folder if it is present. The output folder
-also contains `licenses/`, which the build script copies from the repository.
+The 16:9 PS5 build includes the on-console extractor and does **not** need
+Python or `smw_assets.dat` at build time. `ps5/rom_asset_recipe.c` is checked
+in; the build script copies the asset file into the output only if one happens
+to exist for local testing. The released 16:9 title is built without it.
+
+The 4:3 fallback still needs an asset file generated by the Python extractor
+(see [Manual asset extraction](#manual-asset-extraction-optional)) before it
+can run.
+
+To regenerate the compact recipe after changing the Python extractor or the
+asset layout, from a source checkout with the ROM:
+
+```sh
+(cd wide && python3 assets/restool.py)
+python3 ps5/tools/gen_rom_asset_recipe.py
+```
+
+This updates `ps5/rom_asset_recipe.c` and `.h`; it is a developer-only step and
+requires Python 3 plus the ROM. The generated tables contain no ROM data.
 
 The build scripts compile with `prospero-clang`, link against RADV, the SDK and
 PacBrew through `ps5/link-smw.sh`, convert and sign the ELF with
@@ -590,11 +676,12 @@ scripts/make-release.sh                 # dist-wide/PPSA99451 -> releases/
 scripts/make-release.sh dist/PPSA99451  # 4:3 fallback
 ```
 
-The zip contains the title as a `PPSA99451/` folder and an `extract/` folder
-with the matching asset extractor. It never contains `smw_assets.dat`, a ROM,
-saves, logs or screenshots; the script refuses to finish if it finds any of
-those. A `.sha256` file can be generated beside it. The release assets on the
-Releases page are built this way.
+The zip contains the title as a `PPSA99451/` folder, including its
+`rom/README.txt`. It never contains `smw_assets.dat`, a ROM, saves, logs or
+screenshots; the script refuses to finish if it finds any of those. A
+`.sha256` file can be generated beside it. The release assets on the Releases
+page are built this way. The Python extractor is not included in releases;
+it remains in the source tree for development and the 4:3 fallback.
 
 ## Repository layout
 
@@ -602,9 +689,11 @@ Releases page are built this way.
 |---|---|
 | `wide/` | wide-snes-NX game source with the PS5 changes applied |
 | `smw/` | snesrev/smw game source with the PS5 changes applied (4:3 fallback) |
-| `ps5/` | PS5 platform layer: POSIX shims, logging, Vulkan 2D presenter, SDK link recipe, build scripts, title metadata, icon and licences |
+| `ps5/` | PS5 platform layer, title metadata, icon, `rom_extract.*`, the generated `rom_asset_recipe.*`, and the build scripts |
+| `ps5/rom/README.txt` | Instructions for the ROM folder inside the title |
+| `ps5/tools/gen_rom_asset_recipe.py` | Developer tool that regenerates the compact auto-extraction recipe |
 | `docker/` | Recipe for the reproducible PS5 build image (`rush2-ps5-build`) |
-| `scripts/make-release.sh` | Builds a release zip with the title, licences and extractor, without a ROM or extracted assets |
+| `scripts/make-release.sh` | Builds a release zip with the title and licences, but no game data |
 | `patches/wide-ps5.patch`, `patches/smw-ps5.patch` | PS5-specific source changes against the upstream game trees |
 | `ps5/LICENSES/`, `THIRD_PARTY_NOTICES.md` | Third-party licence texts and credits |
 
@@ -642,5 +731,5 @@ Super Mario World and Nintendo are trademarks and copyrights of Nintendo. This
 is an unaffiliated preservation/interoperability project. The only Nintendo
 artwork included is the title's home-screen icon. No Nintendo ROM, extracted
 in-game data, BIOS, firmware, decryption keys or other game files are included
-or supplied. Users must supply their own legally obtained ROM and extract the
-data themselves.
+or supplied. Users must supply their own legally obtained ROM; the wide title
+builds its asset file from that ROM on the console.

@@ -1,5 +1,5 @@
-Super Mario World - native PS5 port (PPSA99451) - 16:9 widescreen
-==================================================================
+Super Mario World - native PS5 port (PPSA99451) - version 1.1.0
+================================================================
 
 A native C port of Super Mario World (snesrev/smw) with the wide-snes 16:9
 widescreen implementation (wide-snes-NX by Wiredlainn, based on Vitor
@@ -7,60 +7,158 @@ Vilela's Super Mario World Widescreen), built for a jailbroken PS5 with the
 Payload SDK, PacBrew SDL2 (audio + controllers) and PS5_Vulkan/RADV
 (VK_KHR_display at 4K).
 
-The game renders a 398x224 frame instead of 256x224: the extra columns show
-more of the level instead of stretching the 4:3 picture. Levels, the title
-screen and the overworld are widescreen; the in-level status bar is anchored
-to the corners. Gameplay, physics, levels and saves are unchanged.
+The game code runs compiled for the PS5's x86-64 CPU. The SNES CPU and PPU are
+not emulated at runtime. Video goes through a purpose-built Vulkan presenter;
+audio and controllers use SDL2's PS5 drivers.
 
-Files in this folder:
+FEATURES
+  - Native execution: no SNES CPU/PPU emulation; the game logic is the
+    snesrev/smw C reimplementation compiled for PS5.
+  - 4K output at 60 fps: 3840x2160 at 59.94 Hz (VK_KHR_display), with the
+    398x224 frame nearest-neighbor scaled to 4K. 60 fps is the target; 120 fps
+    is not implemented.
+  - 16:9 widescreen without stretching: 398x224 instead of 256x224 (+71 pixels
+    per side), showing more of the level. Title, overworld and levels are
+    widescreen; the in-level status bar is anchored to the corners.
+  - Widescreen engine extras: 22 sprite slots instead of 12, larger OAM and
+    wider spawn ranges. Optional Luigi mode and optional separate Luigi
+    graphics are supported; the optional graphics files are not included.
+  - DualSense support: the DualSense is player 1; the PS5 media remote is
+    ignored. Controls and shortcuts are remappable in smw.ini.
+  - Rumble: a short low pulse when Mario lands, a stronger one when hurt.
+  - Save-state shortcut: hold L3 and click R3 to save state slot 1; hold L2
+    and pull R2 to load it. Volume: hold L3 and press Dpad Up/Down.
+  - Audio: 512-sample buffer for low latency; volume shortcuts. Set
+    AudioSamples to 1024 (or 2048) if a setup crackles.
+  - Saves: original 2 KB SRAM at saves/smw.srm, plus the wide-snes per-save
+    player data at saves/smw_players.bin; save states also live under saves/.
+  - Aspect ratio: ExtendedAspectRatio = 71 (16:9) or 0 (4:3), or hold L1+R1
+    while launching to flip it for one run.
+  - Automatic asset build: put your own US ROM in rom/ and the title builds
+    smw_assets.dat on first launch. No PC or Python is needed to install this
+    release.
+  - 4:3 fallback source exists in the repository (smw/), but this title is the
+    16:9 wide build.
+
+REQUIREMENTS
+  - A jailbroken PS5 with a homebrew loader that can run a signed eboot.bin
+    from /data/homebrew. Tested on firmware 13.60 with kstuff and
+    ShadowMountPlus, using ps5upload/elfldr to copy and register the title.
+  - A way to write to /data/homebrew (ps5upload, FTP or your installer).
+  - A DualSense or other SDL-compatible controller.
+  - A 4K 60 Hz display for the target mode (1440p/1080p modes are also offered
+    when available).
+  - Your own US Super Mario World ROM: unheadered, exactly 524,288 bytes,
+    SHA-1 6B47BB75D16514B6A476AA0C73A683A2A4C18765. A .smc with the usual
+    512-byte copier header is also accepted. The ROM is not included.
+  - No Python is needed for the release. Python 3 is only for building the
+    4:3 fallback from source or for manual extraction.
+
+FILES IN THIS FOLDER
   eboot.bin            the signed PS5 title
-  sce_sys/param.json   title metadata (title id PPSA99451)
+  sce_sys/param.json   title metadata (title id PPSA99451, version 1.1.0)
   sce_sys/icon0.png    home-screen icon
   sce_module/libc.prx  the SDK's libc module
   smw.ini              game configuration
-  smw_assets.dat       REQUIRED: extracted from your own US SMW ROM
+  rom/README.txt       where to put your ROM; the ROM goes next to it
   licenses/            licence texts for this title
+  smw_assets.dat       built automatically from rom/ on first launch
   smw.log              the title's log (written on the console)
   smw_levels.log       session log (levels/deaths) written beside the title
 
-Install:
-  The release zip (SuperMarioWorld-PS5-<version>.zip) contains this PPSA99451
-  folder and an extract/ folder with the Python asset extractor. Copy this
-  folder to /data/homebrew/PPSA99451 on the PS5 after making smw_assets.dat,
-  then launch "Super Mario World" from the home screen (or register it with
-  ps5upload). The PS5 build does not include smw_assets.dat; make it first.
+INSTALL
+  1. Unzip the release. You get the PPSA99451 folder.
+  2. Put your US ROM in PPSA99451/rom/. Recommended: rom/smw.sfc. An .smc
+     with the usual 512-byte copier header is also accepted (smw.smc and the
+     common Super Mario World (USA) names are checked). A zipped ROM is not
+     read; unzip it first.
+  3. Copy the whole PPSA99451 folder to /data/homebrew/PPSA99451 on the PS5.
+     Do not copy only its contents into /data/homebrew.
+  4. Register/refresh the title with your loader (ps5upload: register the title
+     folder after uploading), then launch "Super Mario World" from the home
+     screen.
+  5. On the FIRST launch the title finds the ROM, checks its SHA-1, writes
+     smw_assets.dat next to eboot.bin, and then starts. The screen may be black
+     for a moment while it builds. The log reports:
+       [SMW] building smw_assets.dat from /app0/rom/smw.sfc
+       [SMW] wrote /app0/smw_assets.dat
+     Later launches use the built smw_assets.dat and start immediately. The ROM
+     can be removed after the first build, or kept so the title can rebuild.
+     To force a rebuild, delete smw_assets.dat and launch again. If no ROM is
+     present when you delete it, put the ROM back before launching.
+  6. To update, replace the title files but keep rom/ and saves/. The release
+     does not include smw_assets.dat, so the next launch can rebuild it from
+     your ROM. Back up saves/ first.
 
-The ROM is needed once, on a PC with Python 3, to make smw_assets.dat from
-your own US ROM. From the unzipped release:
-  cd extract
-  python3 restool.py -r /path/to/'Super Mario World (USA).sfc'
-  cp smw_assets.dat ../PPSA99451/
-From a source checkout, the equivalent is:
-  cp /path/to/smw.sfc wide/smw.sfc
-  (cd wide && python3 assets/restool.py)
-  cp wide/smw_assets.dat dist-wide/PPSA99451/smw_assets.dat
-For the US unheadered ROM, SHA-1 6B47BB75D16514B6A476AA0C73A683A2A4C18765.
-No ROM or extracted game data is included in the repository, the release or
-this title; the only game artwork included is the 512x512 home-screen icon.
+  If the title will not start: check that rom/ contains your unheadered US ROM
+  (or .smc with header), that the path is exactly /data/homebrew/PPSA99451, and
+  read smw.log. The title checks the US SHA-1 and rejects other regions or
+  ROM hacks.
 
-Display and configuration:
-  - 16:9 widescreen: ExtendedAspectRatio = 71 (398x224). The frame fills a
-    16:9 TV at 4K/60 (the console offers 59.94 Hz; the target TV is 60 Hz).
-  - 4:3: ExtendedAspectRatio = 0, or hold L1+R1 while launching to flip the
-    aspect for that run (16:9 <-> 4:3). The saved setting does not change.
-  - Audio buffer is 512 samples (lower latency than the upstream 1024). If a
-    particular PS5/audio setup crackles, set AudioSamples = 1024 in smw.ini.
-  - DualSense is player 1; the PS5 media remote ("PS5 Remote Control") is
-    ignored. EnableGamepad1/2 = true.
-  - Save/load state shortcut: press down L3 then R3 to save state slot 1;
-    press L2 then R2 to load state slot 1. Hold L3 and press DpadUp/DpadDown
-    for volume up/down. These are editable under [GamepadMap] in smw.ini.
-  - Rumble: a short low pulse when Mario lands, a stronger one when hurt.
+CONTROLS
+  Standard SNES controls: D-pad move, B jump, A spin jump, Y run/hold item,
+  Start pause. The physical mapping is the Controls line in smw.ini:
+    DpadUp, DpadDown, DpadLeft, DpadRight, Back, Start, B, A, Y, X, Lb, Rb
+  This is the SNES order Up, Down, Left, Right, Select, Start, B, A, Y, X, L,
+  R, using SDL controller button names. Change the names to remap the pad.
+  Shortcuts:
+    Save state slot 1: hold L3 and click R3
+    Load state slot 1: hold L2 and pull R2
+    Volume up/down:   hold L3 and press DpadUp/DpadDown
+  The last button in a "+" combination is the trigger. Shortcut mappings,
+  EnableGamepad1/2 and the Controls line are all in smw.ini.
 
-Source and releases: https://github.com/thesmokesession-bit/smw-ps5
+CONFIGURATION (smw.ini)
+  [Graphics] ExtendedAspectRatio = 71   16:9; 0 = 4:3
+  [Graphics] NoSpriteLimits = 1         required by the wide-snes engine
+  [Sound]    AudioSamples = 512         low latency; use 1024/2048 if crackling
+  [General]  DisableFrameDelay = 1      Vulkan FIFO paces the frame
+  [GamepadMap] EnableGamepad1/2 = true; Controls = ...; Save/Load/VolumeUp/
+               VolumeDown shortcuts as above.
+  Hold L1+R1 while launching to flip the aspect for that run without editing
+  the file. There is no separate in-game settings menu.
 
-Credits:
+DISPLAY
+  The title offers VK_KHR_display modes at 3840x2160, 2560x1440 and 1920x1080
+  at 59.94 Hz on the tested console. It selects 3840x2160 when available. The
+  target is 4K/60; 120 Hz is not implemented. The 398x224 game frame is scaled
+  to the output with nearest-neighbor filtering; it is not native 4K artwork.
+
+SAVES AND LOGS
+  Saves and save states: /data/homebrew/PPSA99451/saves/
+    smw.srm            original 2 KB SRAM save
+    smw_players.bin    wide-snes per-save player data
+  Logs: /data/homebrew/PPSA99451/smw.log and smw_levels.log. smw.log includes
+  startup, asset-build, frame-rate and controller messages; smw_levels.log
+  records deaths and level exits.
+  The upstream self-check may write saves/smw-bug-*.sav diagnostics; they are
+  not the normal save and can be deleted.
+
+KNOWN LIMITATIONS
+  - No 120 fps / 4K120 mode; the target display and console modes are 59.94 Hz.
+  - US ROM only; other regions and ROM hacks are not supported.
+  - The 4:3 fallback source tree (smw/) does not have the auto-extraction or
+    the newer wide-build-only features; it still requires the Python extractor
+    on a PC.
+  - Optional separate Luigi artwork is not included.
+  - The first launch can show a black screen briefly while the assets are
+    built; progress is in smw.log.
+  - Widescreen coverage is the wide-snes implementation and not every rare
+    visual edge case has been play-tested; report reproducible issues.
+  - A homebrew loader is required; this is not a retail/PKG install.
+
+SOURCE AND RELEASES
+  https://github.com/thesmokesession-bit/smw-ps5
+
+CREDITS
   snesrev/smw (MIT) by snesrev and contributors; the widescreen engine and
   game changes by Wiredlainn's wide-snes-NX, based on Vitor Vilela's
-  Super Mario World Widescreen; PS5 platform layer and Vulkan presenter
-  from this project. See licenses/ for the full notices.
+  Super Mario World Widescreen; PS5 platform layer and Vulkan presenter from
+  this project; JSRF PS5 / Crimson Skies / PS5_Burnout3 / PS5_Vulkan /
+  PacBrew / Perfect Eye build-stack components. See licenses/ for the full
+  notices, including the GPL-3.0 PS5 SDK platform layer and the Nintendo
+  artwork notice for the title icon.
+
+No ROM, smw_assets.dat, or other extracted game data is included with this
+title. You must supply your own legally obtained US ROM. The title builds its
+asset file from that ROM on the console.

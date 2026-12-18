@@ -28,6 +28,7 @@ fi
 echo "== compiling"
 srcs=$(ls "$root"/src/*.c "$root"/src/snes/*.c "$root"/smb1/*.c "$root"/smbll/*.c | grep -v -e '/src/opengl.c$' -e '/src/glsl_shader.c$')
 srcs="$srcs $port/ps5-posix.c $port/ps5-libc.c $port/ps5_support.c $port/vk_present.c $port/ps5-vk.c"
+srcs="$srcs $port/rom_extract.c $port/rom_asset_recipe.c"
 objs=()
 for src in $srcs; do
   rel=${src#"$root"/}
@@ -68,6 +69,8 @@ cp -f "$port/smw-wide.ini" "$d/smw.ini"
 [ -f "$port/sce_sys/icon0.png" ] && cp -f "$port/sce_sys/icon0.png" "$d/sce_sys/icon0.png"
 [ -f "$root/smw_assets.dat" ] && cp -f "$root/smw_assets.dat" "$d/smw_assets.dat"
 [ -f "$port/README-PS5-wide.txt" ] && cp -f "$port/README-PS5-wide.txt" "$d/README.txt"
+mkdir -p "$d/rom"
+[ -f "$port/rom/README.txt" ] && cp -f "$port/rom/README.txt" "$d/rom/README.txt"
 mkdir -p "$d/licenses"
 cp -f "$workspace/LICENSE" "$d/licenses/LICENSE-project-MIT.txt"
 cp -f "$workspace/THIRD_PARTY_NOTICES.md" "$d/licenses/THIRD_PARTY_NOTICES.md"

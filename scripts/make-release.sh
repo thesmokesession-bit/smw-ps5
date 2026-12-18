@@ -4,10 +4,11 @@
 #   scripts/make-release.sh [title-folder] [output-dir]
 # Defaults: dist-wide/PPSA99451 and releases/
 #
-# The zip contains the signed title, config, home-screen icon, README, licences
-# and an extract/ folder with the matching Python asset extractor. It never
-# contains smw_assets.dat, the ROM, saves, logs or screenshots: every user
-# makes smw_assets.dat from their own ROM with the instructions in README.
+# The zip contains the signed title folder, config, home-screen icon, README,
+# rom/README.txt and licences. It never contains smw_assets.dat, a ROM, saves,
+# logs or screenshots: the title builds smw_assets.dat on the console from the
+# ROM the user puts in its rom/ folder (wide build), or the user follows the
+# manual extraction instructions for the 4:3 fallback.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 title=${1:-"$root/dist-wide/PPSA99451"}
@@ -30,15 +31,6 @@ title_name=$(basename -- "$title")
 ( cd "$(dirname -- "$title")" && zip -q -r "$out" "$title_name" \
     -x "$title_name/smw_assets.dat" "$title_name/smw_assets.bps" "$title_name/*.sfc" \
        "$title_name/*.smc" "$title_name/*.srm" "$title_name/*.sav" "$title_name/saves/*" "$title_name/*.log" )
-# Add the asset extractor (source only, never a ROM) at the zip root.
-if [ "$label" = "4x3" ]; then extractor="$root/smw/assets"; else extractor="$root/wide/assets"; fi
-[ -d "$extractor" ] || { echo "no extractor folder at $extractor" >&2; exit 1; }
-tmp=$(mktemp -d)
-cp -R "$extractor" "$tmp/extract"
-find "$tmp/extract" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
-find "$tmp/extract" -type f -name '*.pyc' -delete 2>/dev/null || true
-( cd "$tmp" && zip -q -r "$out" extract )
-rm -rf "$tmp"
 # Refuse to publish a zip that picked up game data.
 if unzip -Z1 "$out" | grep -Eq '(^|/)(smw_assets\.dat|.*\.(sfc|smc|srm|sav))$|(^|/)saves/'; then
     echo "refusing: $out contains game data" >&2
