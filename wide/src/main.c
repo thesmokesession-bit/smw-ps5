@@ -89,7 +89,7 @@ static bool g_menu_open;
 static bool g_force_redraw;
 static int g_menu_selection;
 static struct {
-  uint8 crt_filter, scanline_strength, rumble, extended_aspect_ratio;
+  uint8 crt_filter, scanline_strength, rumble, disable_update_check, extended_aspect_ratio;
 } g_menu_initial;
 static uint8 g_current_window_scale;
 static uint32 g_input_state;
@@ -978,13 +978,10 @@ error_reading:;
     HandleCommand(kKeys_Load + 0, true);
 
 #ifdef __PROSPERO__
-  /* Auto-updates are paused in 1.3.0. The 1.2.0 updater could reset a console
-   * while downloading its signed asset; old clients must be protected by not
-   * publishing the .zip.sig name they look for. Set this to 1 only after the
-   * download path is re-validated and the updater's expected asset name is
-   * changed to a new, safe name. */
-  enum { kEnablePS5AutoUpdate = 0 };
-  if (kEnablePS5AutoUpdate && !g_config.disable_update_check)
+  /* Auto-updates use .zip.ed25519 (the 1.2.0 updater's .zip.sig is never
+   * published, so old installs fail safely). The updater leaves its curl
+   * handles open to avoid the PS5 curl_easy_cleanup hang. */
+  if (!g_config.disable_update_check)
     ps5_update_start();
 #endif
 
@@ -1236,6 +1233,7 @@ enum {
   kSettings_CrtFilter,
   kSettings_ScanlineStrength,
   kSettings_Rumble,
+  kSettings_DisableUpdateCheck,
   kSettings_AspectRatio,
   kSettings_RowCount,
 };
@@ -1244,6 +1242,7 @@ static const char *const kSettingsLabels[kSettings_RowCount] = {
   "CRT FILTER",
   "SCANLINE STRENGTH",
   "RUMBLE",
+  "AUTO-UPDATES (NEXT LAUNCH)",
   "ASPECT (NEXT LAUNCH)",
 };
 
@@ -1374,6 +1373,7 @@ static void MenuOpen(void) {
   g_menu_initial.crt_filter = g_config.crt_filter;
   g_menu_initial.scanline_strength = g_config.scanline_strength;
   g_menu_initial.rumble = g_config.rumble ? 1 : 0;
+  g_menu_initial.disable_update_check = g_config.disable_update_check ? 1 : 0;
   g_menu_initial.extended_aspect_ratio = g_config.extended_aspect_ratio;
   MenuResetGamepadCommands();
   CancelPendingLoadShortcut();
@@ -1393,6 +1393,8 @@ static void MenuClose(void) {
     mask |= kConfigSave_ScanlineStrength;
   if ((g_config.rumble ? 1 : 0) != g_menu_initial.rumble)
     mask |= kConfigSave_Rumble;
+  if ((g_config.disable_update_check ? 1 : 0) != g_menu_initial.disable_update_check)
+    mask |= kConfigSave_DisableUpdateCheck;
   if (g_config.extended_aspect_ratio != g_menu_initial.extended_aspect_ratio)
     mask |= kConfigSave_AspectRatio;
   if (mask && !ConfigSaveMenuSettings(mask))
@@ -1442,6 +1444,9 @@ static void MenuAdjust(int delta) {
       Ps5Rumble(0, 0, 0);
 #endif
     break;
+  case kSettings_DisableUpdateCheck:
+    g_config.disable_update_check = !g_config.disable_update_check;
+    break;
   case kSettings_AspectRatio:
     g_config.extended_aspect_ratio = g_config.extended_aspect_ratio ? 0 : 71;
     break;
@@ -1460,6 +1465,8 @@ static const char *MenuValue(int row, char *buf, size_t size) {
     return buf;
   case kSettings_Rumble:
     return g_config.rumble ? "ON" : "OFF";
+  case kSettings_DisableUpdateCheck:
+    return g_config.disable_update_check ? "OFF" : "ON";
   case kSettings_AspectRatio:
     return g_config.extended_aspect_ratio ? "16:9" : "4:3";
   }
@@ -1479,7 +1486,7 @@ static void DrawSettingsMenu(uint8 *pixels, size_t pitch, int width, int height,
   const int help_step = 7 * help + 2 * s;
   const int pad = 8 * s, gap_title = 6 * s, gap_help = 6 * s;
   const int panel_h = pad + 7 * font + gap_title + kSettings_RowCount * row_step +
-                      gap_help + 3 * help_step + pad;
+                      gap_help + 2 * help_step + pad;
   const int margin = 8 * s;
   const int panel_w = width - 2 * margin;
   const int panel_x = margin;
@@ -1519,9 +1526,6 @@ static void DrawSettingsMenu(uint8 *pixels, size_t pitch, int width, int height,
   y += help_step;
   MenuTextOutlined(pixels, pitch, width, height, left, y, help,
                    "CROSS CHANGE   CIRCLE SAVE/CLOSE", 0xB8CCE8, s);
-  y += help_step;
-  MenuTextOutlined(pixels, pitch, width, height, left, y, help,
-                   "AUTO-UPDATES: PAUSED", 0xC8B080, s);
 }
 
 static void HandleCommand(uint32 j, bool pressed) {

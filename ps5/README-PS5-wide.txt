@@ -1,4 +1,4 @@
-Super Mario World - native PS5 port (PPSA99451) - version 1.4.0
+Super Mario World - native PS5 port (PPSA99451) - version 1.5.0
 ================================================================
 
 A native C port of Super Mario World (snesrev/smw) with the wide-snes 16:9
@@ -30,8 +30,8 @@ FEATURES
     can be toggled in the in-game settings menu.
   - In-game settings menu: hold L3 and press Touchpad (or press M on a
     keyboard) to open. D-pad selects; left/right or Cross changes; Circle saves
-    and closes. Options: CRT filter, scanline strength, rumble, aspect ratio
-    (next launch).
+    and closes. Options: CRT filter, scanline strength, rumble, auto-updates
+    and aspect ratio (both next launch).
   - Save states: hold L3 and click R3 to save slot 1. To load, hold L3 and
     press L2, keeping the combo held for about half a second (a tap is ignored).
     Volume: hold L3 and press Dpad Up/Down.
@@ -52,26 +52,32 @@ FEATURES
   - Experimental ROM hacks: [General] AllowRomHacks = 1 lets the asset builder
     try a non-vanilla 512 KiB US-base ROM. The hack must keep the vanilla
     asset layout; code/data changes elsewhere will not work. Off by default.
-  - Signed releases; auto-update downloads are paused in 1.4.0. The 1.2.0
-    updater's signed-asset download could reset a console. 1.4.0 is a manual
-    update and deliberately publishes no .zip.sig asset, so old installs fail
-    safely. Its detached signature is .zip.ed25519 for manual verification.
+  - Signed GitHub auto-updates: 1.5.0 has the fixed updater re-enabled. At each
+    start it checks the latest release, verifies the ZIP with Ed25519 and
+    installs the title for the next start. User files are preserved. The old
+    1.2.0 updater's .zip.sig is never published, so it stops safely; releases
+    use .zip.ed25519.
   - 4:3 fallback source exists in the repository (smw/), but this title is the
     16:9 wide build.
 
 UPDATES AND SIGNING
-  Auto-update downloads are paused in 1.4.0. Version 1.2.0 introduced a signed
-  GitHub updater, but its download of the signed release asset could reset a
-  console. Version 1.4.0 keeps the code but does not start it, and
-  DisableUpdateCheck defaults to 1.
-  Update manually: replace the title files while keeping smw.ini, rom/, saves/
-  and smw_assets.dat. Auto-updates will return in a later release only after
-  the download path is validated.
-  The release is signed with Ed25519. 1.4.0's detached signature is
-  SuperMarioWorld-PS5-1.4.0.zip.ed25519 (not .zip.sig), checked against
-  docs/smw-update-key.pub. Do not rename it to .zip.sig: the paused 1.2.0
-  updater looks for that name, and 1.4.0 deliberately omits it so old clients
-  stop safely before downloading.
+  Auto-updates are active in 1.5.0. At each start the title asks GitHub for the
+  latest release; if it is newer, it downloads the ZIP and .zip.ed25519
+  signature, verifies the Ed25519 signature, and installs the title for the
+  next start. smw.ini, rom/, saves/, smw_assets.dat and logs are preserved.
+  Auto-updates are on by default; the settings menu has an Auto-updates switch
+  (next launch), or set [General] DisableUpdateCheck = 0/1 in smw.ini.
+  Version 1.5.0 is the first release with the fixed updater re-enabled.
+  Versions 1.2.0, 1.3.0 and 1.4.0 need a manual install of 1.5.0. The 1.2.0
+  updater looks for the old .zip.sig asset; new releases never publish it, so
+  it stops safely. Versions 1.3.0/1.4.0 had automatic downloads paused.
+  A config carried over from 1.3.0/1.4.0 may still say DisableUpdateCheck = 1;
+  change it or use the menu.
+  The release is signed with Ed25519; 1.5.0's detached signature is
+  SuperMarioWorld-PS5-1.5.0.zip.ed25519 (not .zip.sig), checked against
+  docs/smw-update-key.pub. The updater leaves its curl handles open because
+  curl_easy_cleanup can wait forever on a PS5 TLS connection (the Frequency and
+  Perfect Eye PS5 updaters use the same rule).
 
 REQUIREMENTS
   - A jailbroken PS5 with a homebrew loader that can run a signed eboot.bin
@@ -81,7 +87,8 @@ REQUIREMENTS
   - A DualSense or other SDL-compatible controller.
   - A 4K 60 Hz display for the target mode (1440p/1080p modes are also offered
     when available).
-  - No internet connection is required; update checks are paused in 1.4.0.
+  - Internet access for the signed GitHub update check (optional; the game runs
+    normally when offline).
   - Your own US Super Mario World ROM: unheadered, exactly 524,288 bytes,
     SHA-1 6B47BB75D16514B6A476AA0C73A683A2A4C18765. A .smc with the usual
     512-byte copier header is also accepted. The ROM is not included.
@@ -93,8 +100,8 @@ REQUIREMENTS
 
 FILES IN THIS FOLDER
   eboot.bin            the signed PS5 title
-  cacert.pem           CA bundle for the paused updater's HTTPS connection
-  sce_sys/param.json   title metadata (title id PPSA99451, version 1.4.0)
+  cacert.pem           CA bundle for the updater's HTTPS connection
+  sce_sys/param.json   title metadata (title id PPSA99451, version 1.5.0)
   sce_sys/icon0.png    home-screen icon
   sce_module/libc.prx  the SDK's libc module
   smw.ini              game configuration
@@ -124,11 +131,14 @@ INSTALL
      can be removed after the first build, or kept so the title can rebuild.
      To force a rebuild, delete smw_assets.dat and launch again. If no ROM is
      present when you delete it, put the ROM back before launching.
-  6. To update, replace the title files but keep rom/ and saves/. The release
-     does not include smw_assets.dat, so the next launch can rebuild it from
-     your ROM. Back up saves/ first. Version 1.4.0 is manual: its automatic
-     update download is paused and no .zip.sig asset is published, so old
-     installs stop safely.
+  6. To update from 1.1.1, 1.2.0, 1.3.0 or 1.4.0, install 1.5.0 by hand:
+     replace the title files but keep rom/ and saves/. The release does not
+     include smw_assets.dat, so the next launch can rebuild it from your ROM.
+     Back up saves/ first. After that, 1.5.0 checks GitHub at each start and
+     installs a newer signed release for the next launch. If your old smw.ini
+     says DisableUpdateCheck = 1, turn Auto-updates on in the settings menu or
+     change it to 0. New releases use .zip.ed25519; no .zip.sig is published, so
+     the old 1.2.0 updater stops safely.
 
   If the title will not start: check that rom/ contains your unheadered US ROM
   (or .smc with header), that the path is exactly /data/homebrew/PPSA99451, and
@@ -162,7 +172,7 @@ CONFIGURATION (smw.ini)
   [Graphics] ScanlineStrength = 45     0..100 darkening of alternate lines
   [Sound]    AudioSamples = 512         low latency; use 1024/2048 if crackling
   [General]  DisableFrameDelay = 1      Vulkan FIFO paces the frame
-  [General]  DisableUpdateCheck = 1     update downloads are paused in 1.4.0
+  [General]  DisableUpdateCheck = 0     0 = check at each start; 1 = off
   [General]  AllowRomHacks = 0          experimental non-vanilla asset build
   [General]  Rumble = 1                 controller rumble; toggle in the menu
   [KeyMap]   Menu = M                   keyboard settings-menu key
@@ -172,7 +182,7 @@ CONFIGURATION (smw.ini)
   Hold L1+R1 while launching to flip the aspect for that run without editing
   the file. The in-game settings menu (or [General] Rumble) edits the above
   values and writes the changed ones back to smw.ini when it closes. Aspect
-  changes from the menu apply on the next launch.
+  and Auto-updates changes from the menu apply on the next launch.
 
 DISPLAY
   The title offers VK_KHR_display modes at 3840x2160, 2560x1440 and 1920x1080
@@ -209,9 +219,11 @@ KNOWN LIMITATIONS
     built; progress is in smw.log.
   - Widescreen coverage is the wide-snes implementation and not every rare
     visual edge case has been play-tested; report reproducible issues.
-  - Automatic update downloads are paused in 1.4.0. Version 1.2.0 introduced
-    the updater; its signed-asset download could reset a console. 1.4.0 is a
-    manual update and publishes no .zip.sig, so old clients fail safely.
+  - Auto-updates need a manual bridge to 1.5.0. Versions 1.2.0, 1.3.0 and
+    1.4.0 do not update themselves safely: 1.2.0 expects the old .zip.sig
+    (never published for new releases), and 1.3.0/1.4.0 had automatic downloads
+    paused. Install 1.5.0 manually; later releases use .zip.ed25519 and update
+    themselves.
   - A homebrew loader is required; this is not a retail/PKG install.
 
 SOURCE AND RELEASES

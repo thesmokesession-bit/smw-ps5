@@ -550,6 +550,7 @@ bool ConfigSaveMenuSettings(unsigned mask) {
     { 1, "ScanlineStrength", "", false, kConfigSave_ScanlineStrength },
     { 1, "ExtendedAspectRatio", "", false, kConfigSave_AspectRatio },
     { 3, "Rumble", "", false, kConfigSave_Rumble },
+    { 3, "DisableUpdateCheck", "", false, kConfigSave_DisableUpdateCheck },
   };
   unsigned crt = g_config.crt_filter > 2 ? 2 : g_config.crt_filter;
   unsigned strength = g_config.scanline_strength > 100 ? 100 : g_config.scanline_strength;
@@ -557,6 +558,8 @@ bool ConfigSaveMenuSettings(unsigned mask) {
   snprintf(settings[1].value, sizeof settings[1].value, "%u", strength);
   snprintf(settings[2].value, sizeof settings[2].value, "%u", (unsigned)g_config.extended_aspect_ratio);
   snprintf(settings[3].value, sizeof settings[3].value, "%u", g_config.rumble ? 1u : 0u);
+  snprintf(settings[4].value, sizeof settings[4].value, "%u",
+           g_config.disable_update_check ? 1u : 0u);
 
   size_t len = 0;
   char *data = (char *)ReadWholeFile(g_config_file_path, &len);

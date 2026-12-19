@@ -125,6 +125,7 @@ enum {
   kConfigSave_ScanlineStrength = 2,
   kConfigSave_AspectRatio = 4,
   kConfigSave_Rumble = 8,
+  kConfigSave_DisableUpdateCheck = 16,
 };
 bool ConfigSaveMenuSettings(unsigned mask);
 int FindCmdForSdlKey(SDL_Keycode code, SDL_Keymod mod);

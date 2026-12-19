@@ -862,7 +862,7 @@ static void *RunUpdater(void *unused) {
     version_text++;
   char zip_name[160], sig_name[176];
   snprintf(zip_name, sizeof(zip_name), "SuperMarioWorld-PS5-%s.zip", version_text);
-  snprintf(sig_name, sizeof(sig_name), "%s.sig", zip_name);
+  snprintf(sig_name, sizeof(sig_name), "%s.ed25519", zip_name);
   char zip_url[512], sig_url[512];
   if (!AssetUrl(release.data, zip_name, zip_url, sizeof(zip_url)) ||
       !AssetUrl(release.data, sig_name, sig_url, sizeof(sig_url))) {
