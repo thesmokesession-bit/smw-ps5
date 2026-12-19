@@ -30,13 +30,14 @@ only game artwork included.</b></p>
 |---|---|
 | Title | Super Mario World (USA) |
 | PS5 title ID | `PPSA99451` |
-| Current release | 1.2.0 |
+| Current release | 1.3.0 |
 | Output | 3840×2160 at 59.94 Hz on a 4K 60 Hz display |
 | Game frame | 398×224, 16:9 widescreen, no stretching |
 | Tested on | Jailbroken PS5, firmware 13.60 |
 | Game data | Not included — bring your own US ROM |
 | Asset build | Automatic on the PS5 from `PPSA99451/rom/` |
 | Auto-updates | Signed GitHub releases, checked at each start |
+| CRT filter | Optional scanlines / soft blend for the 398×224 image |
 
 ## Contents
 
@@ -75,6 +76,11 @@ only game artwork included.</b></p>
   game data. The `rom/` folder has a `README.txt` with these instructions.
 - The title does not overwrite an existing `smw_assets.dat`. Delete that file
   to force a rebuild from the ROM.
+- **Experimental ROM-hack extraction.** With `[General] AllowRomHacks = 1` in
+  `smw.ini` and no existing `smw_assets.dat`, the builder will try a non-vanilla
+  512 KiB US-base ROM instead of rejecting it on the SHA-1. The hack must keep
+  the vanilla asset layout; hacks that change game code or data outside those
+  assets will not work. This is unsupported and off by default.
 
 ### Native execution
 
@@ -96,10 +102,10 @@ only game artwork included.</b></p>
   is no shader pass, render pass or CPU/GPU emulation in the loop.
 - The picture is the game's 398×224 frame scaled to 4K; it is not newly drawn
   4K artwork. Scaling is nearest-neighbor so pixel art stays sharp.
-- **60 fps is the target.** 120 fps is not implemented. The tested TV only
-  offers 60 Hz modes and the console offered this title 3840×2160, 2560×1440
-  and 1920×1080 at 59.94 Hz; a 120 Hz mode would need a 120 Hz display and a
-  different presentation design.
+- **60 fps is the target.** The presenter requests a 59.94 Hz mode at
+  3840×2160, 2560×1440 or 1920×1080. If a display offers only a 120 Hz mode, the
+  game loop is paced to 60 fps so the game does not run at double speed. 120 fps
+  itself is not implemented.
 
 ### 16:9 widescreen without stretching
 
@@ -133,7 +139,8 @@ only game artwork included.</b></p>
 - **Rumble:** a short low-frequency pulse when Mario lands, and a stronger pulse
   when he is hurt. It is driven by the game's own player flags.
 - **Save-state shortcut:** hold L3 and click R3 to save state slot 1.
-- **Load-state shortcut:** hold L2 and pull R2 to load state slot 1.
+- **Load-state shortcut:** hold L3 and press L2, keeping both held for about
+  half a second, to load state slot 1. A quick tap is ignored.
 - **Volume shortcuts:** hold L3 and press D-pad Up/Down.
 - All controls and shortcuts are ordinary mappings in `smw.ini`; the controller
   layout can be remapped.
@@ -153,7 +160,9 @@ only game artwork included.</b></p>
 - The extra per-save player data used by wide-snes-NX:
   `saves/smw_players.bin`.
 - The game's save-state feature is available; the default shortcut writes to
-  state slot 1. Save states live in the title's `saves/` directory.
+  state slot 1. Save states live in the title's `saves/` directory. The wide
+  build's snapshot now includes the live widescreen PPU state; state files saved
+  by builds before 1.3.0 may load with a broken picture and should be recreated.
 - Saves are stored inside the title folder (`/data/homebrew/PPSA99451/saves/`
   on the PS5), so back that folder up before updating.
 
@@ -167,6 +176,25 @@ only game artwork included.</b></p>
   builds as the same `PPSA99451` title ID and is a fallback; it does not have
   the wide build's newer features. Its asset extraction still has to be done
   on a PC with the Python tool.
+
+### CRT-style filter
+
+- `[Graphics] CrtFilter = 1` adds scanlines to the 398×224 game image before
+  it is scaled to 4K. `CrtFilter = 2` adds a soft horizontal blend for a
+  composite/CRT look.
+- `[Graphics] ScanlineStrength` sets how much the alternate source lines are
+  darkened, from 0 to 100 (default 45). `CrtFilter = 0` is off.
+- This is a source-resolution, CPU-side effect in the PS5 presenter; it is not
+  a GPU CRT shader and does not add curvature.
+
+### Experimental ROM-hack support
+
+- Set `[General] AllowRomHacks = 1` and delete `smw_assets.dat` to let the
+  on-console builder try a non-vanilla 512 KiB US-base ROM.
+- The extractor still uses the vanilla asset recipe, so only hacks that keep
+  the vanilla asset layout can work. Hacks that change game code, move data or
+  use a different region will not work. Keep a vanilla copy of the ROM and
+  assets if you want to switch back.
 
 ### Signed GitHub auto-updates
 
@@ -182,10 +210,10 @@ only game artwork included.</b></p>
 - The running game is not interrupted or relaunched. A PS5 notification says
   the update is ready; the new version runs the next time the title starts.
 - Set `[General] DisableUpdateCheck = 1` in `smw.ini` to turn the check off.
-- Version 1.2.0 is the first build with the updater. Existing 1.1.1 or older
-  installs must install 1.2.0 once by hand; from then on releases update
-  automatically. Only GitHub releases that attach both the ZIP and `.zip.sig`
-  are offered.
+- Version 1.2.0 introduced the updater. Install the current release (1.3.0)
+  once by hand if you are on 1.1.1 or older, or if your 1.2.0 build did not
+  update itself; from then on releases update automatically. Only GitHub
+  releases that attach both the ZIP and `.zip.sig` are offered.
 
 ### Packaging and game data
 
@@ -227,6 +255,9 @@ only game artwork included.</b></p>
   - SHA-1 `6b47bb75d16514b6a476aa0c73a683a2a4c18765`;
   - a `.smc` with the usual 512-byte copier header is also accepted;
   - legal ownership of the copy you use.
+- **Experimental:** a non-vanilla 512 KiB US-base ROM hack can be tried with
+  `[General] AllowRomHacks = 1` in `smw.ini` (delete `smw_assets.dat` to force
+  a rebuild). Only hacks that keep the vanilla asset layout can work.
 - Put the ROM in `PPSA99451/rom/` before copying the title to the PS5, or add
   it to `/data/homebrew/PPSA99451/rom/` later. The recommended filename is
   `smw.sfc`.
@@ -242,15 +273,15 @@ contain a `.pkg`; it is a homebrew title folder that you copy to the console.
 
 The latest signed build is attached to the
 [latest release](https://github.com/thesmokesession-bit/smw-ps5/releases/latest).
-At the time of writing it is version 1.2.0.
+At the time of writing it is version 1.3.0.
 
 ### 1. Download and verify
 
 Download these files from the release page:
 
-- `SuperMarioWorld-PS5-1.2.0.zip`
-- `SuperMarioWorld-PS5-1.2.0.zip.sha256`
-- `SuperMarioWorld-PS5-1.2.0.zip.sig` — the Ed25519 signature the auto-updater
+- `SuperMarioWorld-PS5-1.3.0.zip`
+- `SuperMarioWorld-PS5-1.3.0.zip.sha256`
+- `SuperMarioWorld-PS5-1.3.0.zip.sig` — the Ed25519 signature the auto-updater
   uses (you can verify it too; it is not needed for a manual install)
 
 A manual install only needs the ZIP. The `.zip.sig` asset must be attached to
@@ -259,10 +290,10 @@ every release for the updater to accept it.
 Verify the zip (optional but recommended). On macOS:
 
 ```sh
-shasum -a 256 -c SuperMarioWorld-PS5-1.2.0.zip.sha256
+shasum -a 256 -c SuperMarioWorld-PS5-1.3.0.zip.sha256
 ```
 
-On Linux, use `sha256sum -c SuperMarioWorld-PS5-1.2.0.zip.sha256` instead.
+On Linux, use `sha256sum -c SuperMarioWorld-PS5-1.3.0.zip.sha256` instead.
 
 ### 2. Unzip
 
@@ -359,7 +390,7 @@ logs the reason. Put your US ROM in `rom/` and launch again.
 
 ### 6. Updates
 
-Version 1.2.0 and later update themselves. At each start the title checks the
+Version 1.2.0 and later have the updater. At each start the title checks the
 latest published GitHub release; if it is newer, it downloads the release ZIP
 and its `.zip.sig`, verifies the Ed25519 signature, and installs the title for
 the next start. `smw.ini`, `rom/`, `saves/`, `smw_assets.dat` and logs are
@@ -367,8 +398,9 @@ preserved. A PS5 notification tells you when the new version is ready; close
 and start the title again to use it. Updates are not applied to the running
 game.
 
-If you are upgrading from 1.1.1 or earlier, install 1.2.0 once by hand: replace
-the title files, preserving `rom/`, `saves/`, and preferably your `smw.ini`.
+If you are upgrading from 1.1.1 or earlier, or your 1.2.0 build did not update,
+install 1.3.0 once by hand: replace the title files, preserving `rom/`,
+`saves/`, and preferably your `smw.ini`.
 The release does not include `smw_assets.dat`; if it is absent after an
 update, the title rebuilds it from your ROM on the next launch. Back up
 `saves/` first.
@@ -428,16 +460,17 @@ You can check a downloaded release yourself (the `.zip.sig` file is attached to
 the release; the `.sha256` file is for a quick checksum):
 
 ```sh
-openssl dgst -sha256 -binary SuperMarioWorld-PS5-1.2.0.zip > update.sha256
+openssl dgst -sha256 -binary SuperMarioWorld-PS5-1.3.0.zip > update.sha256
 openssl pkeyutl -verify -pubin -inkey docs/smw-update-key.pub -rawin \
-  -in update.sha256 -sigfile SuperMarioWorld-PS5-1.2.0.zip.sig
+  -in update.sha256 -sigfile SuperMarioWorld-PS5-1.3.0.zip.sig
 ```
 
 A wrong or missing signature is refused; the installed title is left alone.
 
-**First use.** Version 1.2.0 is the first release containing this updater.
-Anyone on 1.1.1 or earlier must install 1.2.0 manually once. Version 1.2.0 and
-later check for updates on every start. Only a published GitHub **release**
+**First use.** Version 1.2.0 introduced this updater. Install the current
+release (1.3.0) manually once if you are on 1.1.1 or older, or if your 1.2.0
+build did not update. Version 1.3.0 and later check for updates on every start.
+Only a published GitHub **release**
 with the ZIP and its `.sig` attached is an update; a commit or a tag without
 such a release does nothing. Release notes for a new version are on the GitHub
 release page.
@@ -480,8 +513,9 @@ title uses it if present and does not overwrite it. The wide build's
 `19990236548945bf5085411c918e211b55c4377434d8d490dd643a6fa127e486`.
 
 The ROM must be the unheadered US ROM (524,288 bytes, SHA-1
-`6b47bb75d16514b6a476aa0c73a683a2a4c18765`). No ROM or extracted game data is
-distributed.
+`6b47bb75d16514b6a476aa0c73a683a2a4c18765`), unless you opt into the
+experimental ROM-hack builder with `AllowRomHacks = 1`. No ROM or extracted game
+data is distributed.
 
 ## Controls and configuration
 
@@ -523,15 +557,18 @@ The extra shortcuts are:
 ```ini
 [GamepadMap]
 Save = L3+R3
-Load = L2+R2
+Load = L3+L2
 VolumeUp = L3+DpadUp
 VolumeDown = L3+DpadDown
 ```
 
 The **last** button named in a `+` combination is the trigger, so hold L3 and
-click R3 to save, hold L2 and pull R2 to load, and hold L3 while pressing
-D-pad Up/Down for volume. Save/load use state slot 1. Change these lines to use
-different controller combinations, or remove them.
+click R3 to save, hold L3 and press L2 for about half a second to load, and
+hold L3 while pressing D-pad Up/Down for volume. Save/load use state slot 1.
+Before a load fires, the whole load combo must stay held for about 0.5 seconds;
+a quick L2+R2 tap does nothing. This also applies to an older `smw.ini` that
+still maps `Load = L2+R2`. Change these lines to use different controller
+combinations, or remove them.
 
 `EnableGamepad1` and `EnableGamepad2` can be set to `false` to disable a
 controller slot. The PS5 media remote is filtered out; the DualSense is
@@ -561,6 +598,31 @@ AudioSamples = 512
 This is the low-latency buffer used by the release. If audio crackles, set it
 to `1024` (or `2048`, the upstream default). `AudioFreq` can remain at the
 upstream value. The volume shortcuts are part of `[GamepadMap]`.
+
+### CRT-style filter
+
+```ini
+[Graphics]
+CrtFilter = 0
+ScanlineStrength = 45
+```
+
+- `CrtFilter = 0` off; `1` scanlines; `2` scanlines plus a soft horizontal
+  blend. `ScanlineStrength` is 0–100 and darkens alternate lines of the
+  398×224 image before the 4K upscale.
+- This is a source-resolution effect in the PS5 presenter, not a GPU CRT
+  shader. It does not add curvature.
+
+### Experimental ROM hacks
+
+```ini
+[General]
+AllowRomHacks = 0
+```
+
+Set `AllowRomHacks = 1` and delete `smw_assets.dat` to let the builder try a
+non-vanilla 512 KiB US-base ROM. Only hacks that keep the vanilla asset layout
+can work. This is unsupported; other regions and code changes will not work.
 
 ### Frame pacing
 
@@ -625,7 +687,9 @@ setting is read at startup; see [Auto-updates](#auto-updates).
   512-byte header, and is not a ZIP.
 - Check `smw.log` for `[SMW] building smw_assets.dat...` and any SHA-1 error.
 - The title verifies the US ROM hash. Other regions and ROM hacks are not
-  supported.
+  supported unless you set `[General] AllowRomHacks = 1` (experimental; only
+  US-base hacks with the vanilla asset layout), and you delete `smw_assets.dat`
+  so the title tries the hack.
 - If the ROM has a different name, rename it to `smw.sfc` (or use one of the
   names the title checks) and launch again.
 
@@ -712,10 +776,12 @@ This is a native port, not an emulator.
 
 ## Known limitations
 
-- **No 120 fps mode.** The target display is 60 Hz and the console offered only
-  59.94 Hz modes to this title. 4K/60 is the target.
-- **US ROM only.** Other regions and ROM hacks are not supported by the
-  included US extractor recipe; its hash check expects the US ROM.
+- **No 120 fps mode.** 60 fps is the cap. A 120 Hz-only display mode is paced to
+  60 fps so the game does not run at double speed; 120 fps is not implemented.
+- **ROM hacks are experimental and limited.** The default requires the US ROM
+  SHA-1. With `AllowRomHacks = 1`, a 512 KiB US-base hack can be tried by the
+  same vanilla-layout extractor; hacks that change game code or use a different
+  region will not work.
 - **The 4:3 fallback is not automatic.** `smw/` contains the earlier 4:3 build;
   it does not include the new auto-extraction or the wide-build-only features.
   Its assets still need the Python extractor on a PC.
@@ -734,9 +800,11 @@ This is a native port, not an emulator.
   package or a retail install; it is a folder under `/data/homebrew`.
 - **Auto-updates only follow GitHub releases.** A new commit or tag without a
   published release that has both the ZIP and `.zip.sig` is not an update.
-  Version 1.1.1 and earlier have no updater and must install 1.2.0 once by hand.
-  The updater installs for the next start; it does not relaunch a running game,
-  and it preserves `smw.ini`, so new default settings need a manual edit.
+  Version 1.1.1 and earlier have no updater and must install the current
+  release once by hand. Version 1.2.0 introduced the updater; install 1.3.0
+  manually if your 1.2.0 build did not update. The updater installs for the
+  next start; it does not relaunch a running game, and it preserves `smw.ini`,
+  so new default settings need a manual edit.
 - **Hands-on feature verification.** The base 16:9 port, 4K/60 output,
   controller, audio, saves and on-console asset build were verified on
   hardware. The newer rumble, shortcut and launch-combo additions are included

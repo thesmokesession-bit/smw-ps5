@@ -12,7 +12,7 @@ enum {
   kKeyMod_Ctrl = 0x1000,
 };
 
-Config g_config;
+Config g_config = { .scanline_strength = 45 };
 
 #define REMAP_SDL_KEYCODE(key) ((key) & SDLK_SCANCODE_MASK ? kKeyMod_ScanCode : 0) | (key) & (kKeyMod_ScanCode - 1)
 #define _(x) REMAP_SDL_KEYCODE(x)
@@ -376,6 +376,12 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
       return ParseBool(value, &g_config.enhanced_mode7);
     } else if (StringEqualsNoCase(key, "NewRenderer")) {
       return ParseBool(value, &g_config.new_renderer);
+    } else if (StringEqualsNoCase(key, "CrtFilter")) {
+      g_config.crt_filter = (uint8)strtol(value, (char **)NULL, 10);
+      return true;
+    } else if (StringEqualsNoCase(key, "ScanlineStrength")) {
+      g_config.scanline_strength = (uint8)strtol(value, (char **)NULL, 10);
+      return true;
     } else if (StringEqualsNoCase(key, "ExtendedAspectRatio")) {
       g_config.extended_aspect_ratio = (uint8)atoi(value);
       return true;
@@ -445,6 +451,8 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
       return ParseBool(value, &g_config.disable_frame_delay);
     } else if (StringEqualsNoCase(key, "DisableUpdateCheck")) {
       return ParseBool(value, &g_config.disable_update_check);
+    } else if (StringEqualsNoCase(key, "AllowRomHacks")) {
+      return ParseBool(value, &g_config.allow_rom_hacks);
     }
   } else if (section == 4) {
   }

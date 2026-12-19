@@ -49,11 +49,130 @@ void ppu_reset(Ppu* ppu) {
   ppu->vramIncrement = 1;
 }
 
+/* The wide PPU's internal latches and lookup tables are not part of the SNES
+ * register file (the old PPU0 snapshot).  Without them a restored screen can
+ * come back as a blank/single-colour picture.  PPU1 saves the state before the
+ * register/memory block; PPU0 files still load (they only have that block). */
+#define PPU_SAVESTATE_VERSION0 0x30555050u  // "PPU0"
+#define PPU_SAVESTATE_VERSION1 0x31555050u  // "PPU1"
+
+typedef struct PpuInternalSave {
+  uint16_t vramPointer;
+  uint8_t vramIncrementOnHigh, vramRemapMode, vramIncrement;
+  uint16_t vramReadBuffer;
+  uint8_t cgramPointer, cgramSecondWrite, cgramBuffer;
+  uint8_t oamAdr, oamInHigh, oamSecondWrite, oamBuffer;
+  uint8_t timeOver, rangeOver;
+  uint8_t scrollPrev, scrollPrev2;
+  uint8_t mosaicStartLine;
+  uint8_t m7prev;
+  int32_t m7startX, m7startY;
+  uint8_t evenFrame, frameOverscan, frameInterlace;
+  uint16_t hCount, vCount;
+  uint8_t hCountSecond, vCountSecond, countersLatched;
+  uint8_t extraLeftCur, extraRightCur, extraLeftRight;
+  uint8_t lastMosaicModulo, lastBrightnessMult, lineHasSprites;
+  uint8_t brightnessMult[32 + 31];
+  uint8_t brightnessMultHalf[32 * 2];
+  uint8_t mosaicModulo[kPpuXPixels];
+} PpuInternalSave;
+
+static void PpuInternal_From(PpuInternalSave *s, Ppu *ppu) {
+  memset(s, 0, sizeof(*s));
+  s->vramPointer = ppu->vramPointer;
+  s->vramIncrementOnHigh = ppu->vramIncrementOnHigh;
+  s->vramRemapMode = ppu->vramRemapMode;
+  s->vramIncrement = ppu->vramIncrement;
+  s->vramReadBuffer = ppu->vramReadBuffer;
+  s->cgramPointer = ppu->cgramPointer;
+  s->cgramSecondWrite = ppu->cgramSecondWrite;
+  s->cgramBuffer = ppu->cgramBuffer;
+  s->oamAdr = ppu->oamAdr;
+  s->oamInHigh = ppu->oamInHigh;
+  s->oamSecondWrite = ppu->oamSecondWrite;
+  s->oamBuffer = ppu->oamBuffer;
+  s->timeOver = ppu->timeOver;
+  s->rangeOver = ppu->rangeOver;
+  s->scrollPrev = ppu->scrollPrev;
+  s->scrollPrev2 = ppu->scrollPrev2;
+  s->mosaicStartLine = ppu->mosaicStartLine;
+  s->m7prev = ppu->m7prev;
+  s->m7startX = ppu->m7startX;
+  s->m7startY = ppu->m7startY;
+  s->evenFrame = ppu->evenFrame;
+  s->frameOverscan = ppu->frameOverscan;
+  s->frameInterlace = ppu->frameInterlace;
+  s->hCount = ppu->hCount;
+  s->vCount = ppu->vCount;
+  s->hCountSecond = ppu->hCountSecond;
+  s->vCountSecond = ppu->vCountSecond;
+  s->countersLatched = ppu->countersLatched;
+  s->extraLeftCur = ppu->extraLeftCur;
+  s->extraRightCur = ppu->extraRightCur;
+  s->extraLeftRight = ppu->extraLeftRight;
+  s->lastMosaicModulo = ppu->lastMosaicModulo;
+  s->lastBrightnessMult = ppu->lastBrightnessMult;
+  s->lineHasSprites = ppu->lineHasSprites;
+  memcpy(s->brightnessMult, ppu->brightnessMult, sizeof(s->brightnessMult));
+  memcpy(s->brightnessMultHalf, ppu->brightnessMultHalf, sizeof(s->brightnessMultHalf));
+  memcpy(s->mosaicModulo, ppu->mosaicModulo, sizeof(s->mosaicModulo));
+}
+
+static void PpuInternal_To(Ppu *ppu, const PpuInternalSave *s) {
+  ppu->vramPointer = s->vramPointer;
+  ppu->vramIncrementOnHigh = s->vramIncrementOnHigh;
+  ppu->vramRemapMode = s->vramRemapMode;
+  ppu->vramIncrement = s->vramIncrement;
+  ppu->vramReadBuffer = s->vramReadBuffer;
+  ppu->cgramPointer = s->cgramPointer;
+  ppu->cgramSecondWrite = s->cgramSecondWrite;
+  ppu->cgramBuffer = s->cgramBuffer;
+  ppu->oamAdr = s->oamAdr;
+  ppu->oamInHigh = s->oamInHigh;
+  ppu->oamSecondWrite = s->oamSecondWrite;
+  ppu->oamBuffer = s->oamBuffer;
+  ppu->timeOver = s->timeOver;
+  ppu->rangeOver = s->rangeOver;
+  ppu->scrollPrev = s->scrollPrev;
+  ppu->scrollPrev2 = s->scrollPrev2;
+  ppu->mosaicStartLine = s->mosaicStartLine;
+  ppu->m7prev = s->m7prev;
+  ppu->m7startX = s->m7startX;
+  ppu->m7startY = s->m7startY;
+  ppu->evenFrame = s->evenFrame;
+  ppu->frameOverscan = s->frameOverscan;
+  ppu->frameInterlace = s->frameInterlace;
+  ppu->hCount = s->hCount;
+  ppu->vCount = s->vCount;
+  ppu->hCountSecond = s->hCountSecond;
+  ppu->vCountSecond = s->vCountSecond;
+  ppu->countersLatched = s->countersLatched;
+  ppu->extraLeftCur = s->extraLeftCur;
+  ppu->extraRightCur = s->extraRightCur;
+  ppu->extraLeftRight = s->extraLeftRight;
+  ppu->lastMosaicModulo = s->lastMosaicModulo;
+  ppu->lastBrightnessMult = s->lastBrightnessMult;
+  ppu->lineHasSprites = s->lineHasSprites;
+  memcpy(ppu->brightnessMult, s->brightnessMult, sizeof(s->brightnessMult));
+  memcpy(ppu->brightnessMultHalf, s->brightnessMultHalf, sizeof(s->brightnessMultHalf));
+  memcpy(ppu->mosaicModulo, s->mosaicModulo, sizeof(s->mosaicModulo));
+}
+
 void ppu_saveload(Ppu *ppu, SaveLoadInfo *sli) {
   assert(offsetof(Ppu, cgwsel) + 1 - offsetof(Ppu, inidisp) == PPU_SAVESTATE_REGS_SIZE);
   assert(offsetof(Ppu, vram) + 0x10000 - offsetof(Ppu, cgram) == PPU_SAVESTATE_MEM_SIZE);
-  uint32 version[2] = {'P' | 'P' << 8 | 'U' << 16 | '0' << 24, PPU_SAVESTATE_REGS_SIZE + PPU_SAVESTATE_MEM_SIZE};
+  uint32 version[2] = {PPU_SAVESTATE_VERSION1,
+                       PPU_SAVESTATE_REGS_SIZE + PPU_SAVESTATE_MEM_SIZE + (uint32)sizeof(PpuInternalSave)};
   sli->func(sli, version, 8);
+  PpuInternalSave internal;
+  const int new_format = version[0] == PPU_SAVESTATE_VERSION1;
+  if (new_format) {
+    if (sli->is_saving)
+      PpuInternal_From(&internal, ppu);
+    sli->func(sli, &internal, sizeof(internal));
+    if (!sli->is_saving)
+      PpuInternal_To(ppu, &internal);
+  }
   sli->func(sli, &ppu->inidisp, PPU_SAVESTATE_REGS_SIZE);
   sli->func(sli, &ppu->cgram, PPU_SAVESTATE_MEM_SIZE);
 }

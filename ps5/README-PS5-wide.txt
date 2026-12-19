@@ -1,4 +1,4 @@
-Super Mario World - native PS5 port (PPSA99451) - version 1.2.0
+Super Mario World - native PS5 port (PPSA99451) - version 1.3.0
 ================================================================
 
 A native C port of Super Mario World (snesrev/smw) with the wide-snes 16:9
@@ -16,7 +16,8 @@ FEATURES
     snesrev/smw C reimplementation compiled for PS5.
   - 4K output at 60 fps: 3840x2160 at 59.94 Hz (VK_KHR_display), with the
     398x224 frame nearest-neighbor scaled to 4K. 60 fps is the target; 120 fps
-    is not implemented.
+    is not implemented. The presenter asks for a 59.94 Hz mode; if a display
+    offers only 120 Hz, the game loop is paced to 60 fps.
   - 16:9 widescreen without stretching: 398x224 instead of 256x224 (+71 pixels
     per side), showing more of the level. Title, overworld and levels are
     widescreen; the in-level status bar is anchored to the corners.
@@ -26,17 +27,24 @@ FEATURES
   - DualSense support: the DualSense is player 1; the PS5 media remote is
     ignored. Controls and shortcuts are remappable in smw.ini.
   - Rumble: a short low pulse when Mario lands, a stronger one when hurt.
-  - Save-state shortcut: hold L3 and click R3 to save state slot 1; hold L2
-    and pull R2 to load it. Volume: hold L3 and press Dpad Up/Down.
+  - Save states: hold L3 and click R3 to save slot 1. To load, hold L3 and
+    press L2, keeping the combo held for about half a second (a tap is ignored).
+    Volume: hold L3 and press Dpad Up/Down.
   - Audio: 512-sample buffer for low latency; volume shortcuts. Set
     AudioSamples to 1024 (or 2048) if a setup crackles.
   - Saves: original 2 KB SRAM at saves/smw.srm, plus the wide-snes per-save
     player data at saves/smw_players.bin; save states also live under saves/.
   - Aspect ratio: ExtendedAspectRatio = 71 (16:9) or 0 (4:3), or hold L1+R1
     while launching to flip it for one run.
+  - CRT-style options: smw.ini [Graphics] CrtFilter = 1 for scanlines, 2 for
+    scanlines plus a soft horizontal blend; ScanlineStrength = 0..100. The
+    filter is applied to the 398x224 frame before the 4K upscale.
   - Automatic asset build: put your own US ROM in rom/ and the title builds
     smw_assets.dat on first launch. No PC or Python is needed to install this
     release.
+  - Experimental ROM hacks: [General] AllowRomHacks = 1 lets the asset builder
+    try a non-vanilla 512 KiB US-base ROM. The hack must keep the vanilla
+    asset layout; code/data changes elsewhere will not work. Off by default.
   - Signed GitHub auto-updates: at each start it checks the latest release,
     verifies its Ed25519-signed ZIP and installs it for the next start. User
     files (smw.ini, rom/, saves/, smw_assets.dat) are preserved.
@@ -51,10 +59,11 @@ AUTO-UPDATES
   runs the next time you start the title. It deliberately leaves smw.ini, rom/,
   saves/, smw_assets.dat and logs alone.
   Turn the check off with [General] DisableUpdateCheck = 1 in smw.ini.
-  Version 1.2.0 is the first build with the updater; older builds must install
-  1.2.0 or later once by hand. Only GitHub releases with both the ZIP and the
-  matching .zip.sig are installed. The private signing key is not in the
-  repository; the public key is docs/smw-update-key.pub.
+  Version 1.2.0 introduced the updater. Install 1.3.0 or later once by hand if
+  you are on 1.1.1 or older, or if the 1.2.0 updater did not complete. Only
+  GitHub releases with both the ZIP and the matching .zip.sig are installed.
+  The private signing key is not in the repository; the public key is
+  docs/smw-update-key.pub.
 
 REQUIREMENTS
   - A jailbroken PS5 with a homebrew loader that can run a signed eboot.bin
@@ -69,13 +78,16 @@ REQUIREMENTS
   - Your own US Super Mario World ROM: unheadered, exactly 524,288 bytes,
     SHA-1 6B47BB75D16514B6A476AA0C73A683A2A4C18765. A .smc with the usual
     512-byte copier header is also accepted. The ROM is not included.
+    Experimental: set [General] AllowRomHacks = 1 in smw.ini and delete
+    smw_assets.dat to try a US-base ROM hack; only hacks that fit the vanilla
+    asset layout can work.
   - No Python is needed for the release. Python 3 is only for building the
     4:3 fallback from source or for manual extraction.
 
 FILES IN THIS FOLDER
   eboot.bin            the signed PS5 title
   cacert.pem           CA bundle used by the updater's HTTPS connection
-  sce_sys/param.json   title metadata (title id PPSA99451, version 1.2.0)
+  sce_sys/param.json   title metadata (title id PPSA99451, version 1.3.0)
   sce_sys/icon0.png    home-screen icon
   sce_module/libc.prx  the SDK's libc module
   smw.ini              game configuration
@@ -111,8 +123,9 @@ INSTALL
 
   If the title will not start: check that rom/ contains your unheadered US ROM
   (or .smc with header), that the path is exactly /data/homebrew/PPSA99451, and
-  read smw.log. The title checks the US SHA-1 and rejects other regions or
-  ROM hacks.
+  read smw.log. The title checks the US SHA-1 and rejects other regions and
+  ROM hacks unless [General] AllowRomHacks = 1 is set (experimental; delete
+  smw_assets.dat to force a rebuild from the hack).
 
 CONTROLS
   Standard SNES controls: D-pad move, B jump, A spin jump, Y run/hold item,
@@ -125,7 +138,7 @@ CONTROLS
   1.1.0 or earlier still says Back until you change that entry.
   Shortcuts:
     Save state slot 1: hold L3 and click R3
-    Load state slot 1: hold L2 and pull R2
+    Load state slot 1: hold L3 and press L2, holding both for about 0.5 s
     Volume up/down:   hold L3 and press DpadUp/DpadDown
   The last button in a "+" combination is the trigger. Shortcut mappings,
   EnableGamepad1/2 and the Controls line are all in smw.ini.
@@ -133,24 +146,33 @@ CONTROLS
 CONFIGURATION (smw.ini)
   [Graphics] ExtendedAspectRatio = 71   16:9; 0 = 4:3
   [Graphics] NoSpriteLimits = 1         required by the wide-snes engine
+  [Graphics] CrtFilter = 0             0 off; 1 scanlines; 2 scanlines + soft blend
+  [Graphics] ScanlineStrength = 45     0..100 darkening of alternate lines
   [Sound]    AudioSamples = 512         low latency; use 1024/2048 if crackling
   [General]  DisableFrameDelay = 1      Vulkan FIFO paces the frame
   [General]  DisableUpdateCheck = 0     1 = stop the automatic update check
-  [GamepadMap] EnableGamepad1/2 = true; Controls = ...; Save/Load/VolumeUp/
-               VolumeDown shortcuts as above.
+  [General]  AllowRomHacks = 0          experimental non-vanilla asset build
+  [GamepadMap] EnableGamepad1/2 = true; Controls = ...; Save = L3+R3;
+               Load = L3+L2 (hold about 0.5 s); VolumeUp/Down = L3+DpadUp/Down.
   Hold L1+R1 while launching to flip the aspect for that run without editing
   the file. There is no separate in-game settings menu.
 
 DISPLAY
   The title offers VK_KHR_display modes at 3840x2160, 2560x1440 and 1920x1080
-  at 59.94 Hz on the tested console. It selects 3840x2160 when available. The
-  target is 4K/60; 120 Hz is not implemented. The 398x224 game frame is scaled
-  to the output with nearest-neighbor filtering; it is not native 4K artwork.
+  at 59.94 Hz on the tested console. It selects 3840x2160 when available and
+  asks for 60 Hz; a 120 Hz-only mode is paced to 60 fps so the game does not run
+  at double speed. The target is 4K/60; 120 Hz is not implemented. The 398x224
+  game frame is scaled to the output with nearest-neighbor filtering; it is
+  not native 4K artwork. CrtFilter optionally adds scanlines/soft blending
+  before that upscale.
 
 SAVES AND LOGS
   Saves and save states: /data/homebrew/PPSA99451/saves/
     smw.srm            original 2 KB SRAM save
     smw_players.bin    wide-snes per-save player data
+    save1.sav          save-state slot 1 (created with L3+R3)
+  Save-state files made by builds before 1.3.0 may load with a broken PPU;
+  make new state files with this build.
   Logs: /data/homebrew/PPSA99451/smw.log and smw_levels.log. smw.log includes
   startup, asset-build, frame-rate and controller messages; smw_levels.log
   records deaths and level exits.
@@ -158,8 +180,10 @@ SAVES AND LOGS
   not the normal save and can be deleted.
 
 KNOWN LIMITATIONS
-  - No 120 fps / 4K120 mode; the target display and console modes are 59.94 Hz.
-  - US ROM only; other regions and ROM hacks are not supported.
+  - No 120 fps / 4K120 mode; 60 fps is the cap, including on 120 Hz displays.
+  - US ROM default; experimental ROM-hack extraction is opt-in with
+    AllowRomHacks = 1 and only works for hacks that keep the vanilla asset
+    layout. Other regions and modified game code are not supported.
   - The 4:3 fallback source tree (smw/) does not have the auto-extraction or
     the newer wide-build-only features; it still requires the Python extractor
     on a PC.
@@ -169,7 +193,7 @@ KNOWN LIMITATIONS
   - Widescreen coverage is the wide-snes implementation and not every rare
     visual edge case has been play-tested; report reproducible issues.
   - An update runs the next time the title starts; it does not relaunch the
-    running game. Version 1.2.0 is the first build that can update itself.
+    running game. Version 1.2.0 introduced the updater.
   - A homebrew loader is required; this is not a retail/PKG install.
 
 SOURCE AND RELEASES

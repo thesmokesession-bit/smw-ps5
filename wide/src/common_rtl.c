@@ -60,6 +60,11 @@ static void LoadSnesState(SaveLoadInfo *sli) {
 }
 
 static void SaveSnesState(SaveLoadInfo *sli) {
+  // In the reimplementation-only run mode the game renders into g_my_ppu;
+  // snes_saveload writes g_snes->ppu.  Keep the canonical PPU in step so the
+  // snapshot captures the live PPU state (and the Ppu1 latch/table state).
+  if (g_ppu != NULL && g_ppu != g_snes->ppu)
+    ppu_copy(g_snes->ppu, g_ppu);
   snes_saveload(g_snes, sli);
 }
 
@@ -204,7 +209,7 @@ void StateRecorder_Load(StateRecorder *sr, FILE *f, bool replay_mode) {
     sr->replay_frame_counter = 0;
     // Load snapshot from |base_snapshot_|, or reset if empty.
     if (sr->base_snapshot.size > 8192) {
-      LoadFuncState state = { { &loadFunc }, sr->base_snapshot.data, sr->base_snapshot.data, sr->base_snapshot.data + sr->base_snapshot.size };
+      LoadFuncState state = { { &loadFunc, 0 }, sr->base_snapshot.data, sr->base_snapshot.data, sr->base_snapshot.data + sr->base_snapshot.size };
       LoadSnesState(&state.base);
       assert(state.p == state.pend);
     } else {
@@ -228,7 +233,7 @@ void StateRecorder_Load(StateRecorder *sr, FILE *f, bool replay_mode) {
       printf("Warning. Old snapshot not supported! Reading only SRAM!\n");
       memcpy(g_snes->cart->ram, arr.data + 0x213eb, g_sram_size);
     } else {
-      LoadFuncState state = { {&loadFunc }, arr.data, arr.data, arr.data + arr.size };
+      LoadFuncState state = { {&loadFunc, 0 }, arr.data, arr.data, arr.data + arr.size };
       LoadSnesState(&state.base);
       assert(state.p == state.pend);
     }
@@ -245,7 +250,7 @@ void StateRecorder_Load(StateRecorder *sr, FILE *f, bool replay_mode) {
 
 void StateRecorder_Save(StateRecorder *sr, FILE *f, bool saving_with_bug) {
   uint32 hdr[16] = { 0 };
-  SaveFuncState savest = { {&saveFunc} };
+  SaveFuncState savest = { {&saveFunc, 1} };
   SaveSnesState(&savest.base);
   assert(sr->base_snapshot.size == 0 ||
     sr->base_snapshot.size == savest.array.size || sr->base_snapshot.size == g_sram_size);
@@ -281,7 +286,7 @@ void StateRecorder_Save(StateRecorder *sr, FILE *f, bool saving_with_bug) {
 
 void StateRecorder_ClearKeyLog(StateRecorder *sr) {
   printf("Clearing key log!\n");
-  SaveFuncState savest = { {&saveFunc} };
+  SaveFuncState savest = { {&saveFunc, 1} };
   savest.array = sr->base_snapshot;
   savest.array.size = 0;
   SaveSnesState(&savest.base);

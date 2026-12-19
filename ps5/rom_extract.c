@@ -184,6 +184,12 @@ static int decomp_asset(const uint8_t *rom, uint32_t rom_len, uint32_t ea,
 /* Reading the ROM and writing the asset file                            */
 /* --------------------------------------------------------------------- */
 
+static int g_allow_rom_hacks;
+
+void ps5_rom_extract_set_allow_hacks(int allow) {
+  g_allow_rom_hacks = allow;
+}
+
 static uint8_t *read_rom_file(const char *path) {
   FILE *f = fopen(path, "rb");
   if (!f) return NULL;
@@ -209,9 +215,13 @@ static uint8_t *read_rom_file(const char *path) {
   sha1_update(&sha, rom, PS5_ROM_BYTES);
   sha1_final(&sha, digest);
   if (memcmp(digest, kUsRomSha1, sizeof digest) != 0) {
-    fprintf(stderr, "[SMW] %s is not the supported US Super Mario World ROM (SHA-1 mismatch)\n", path);
-    free(rom);
-    return NULL;
+    if (!g_allow_rom_hacks) {
+      fprintf(stderr, "[SMW] %s is not the supported US Super Mario World ROM (SHA-1 mismatch; "
+                      "set AllowRomHacks = 1 in smw.ini for experimental ROM-hack extraction)\n", path);
+      free(rom);
+      return NULL;
+    }
+    fprintf(stderr, "[SMW] %s is a non-vanilla ROM; trying experimental ROM-hack support\n", path);
   }
   return rom;
 }

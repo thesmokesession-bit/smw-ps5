@@ -51,6 +51,8 @@ typedef struct Config {
   int window_height;
   bool enhanced_mode7;
   bool new_renderer;
+  uint8 crt_filter;
+  uint8 scanline_strength;
   bool ignore_aspect_ratio;
   uint8 fullscreen;
   uint8 window_scale;
@@ -69,6 +71,7 @@ typedef struct Config {
   bool resume_msu;
   bool disable_frame_delay;
   bool disable_update_check;
+  bool allow_rom_hacks;
   bool save_playthrough;
   uint8 msuvolume;
   uint32 features0;

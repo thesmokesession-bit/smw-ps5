@@ -96,6 +96,8 @@ static struct RendererFuncs g_renderer_funcs;
 
 static GamepadInfo g_gamepad[2];
 
+static void UpdatePendingLoadShortcut(void);
+
 #ifdef WS_TEST_AIDS
 static void DumpFrameBmp(const char *fn) {  // debug: dump the rendered frame as a BMP
   static int allowed = -1;  // screenshots only when a test file (warp.txt / input_script.txt) is present: never on hardware
@@ -584,10 +586,13 @@ extern int __real_fflush(FILE *);
 
 static bool Ps5Renderer_Init(SDL_Window *window) {
   (void)window;
-  if (smw_vk_present_init(&g_ps5_vk, 0, 3840, 2160) != 0) {
+  if (smw_vk_present_init(&g_ps5_vk, 60, 3840, 2160) != 0) {
     fprintf(stderr, "[SMW] Vulkan presenter init failed\n");
     return false;
   }
+  if (g_ps5_vk.refresh_mhz > 61000)
+    fprintf(stderr, "[SMW] display is %u.%03u Hz; the game loop is paced to 60 fps\n",
+            g_ps5_vk.refresh_mhz / 1000, g_ps5_vk.refresh_mhz % 1000);
   return true;
 }
 
@@ -608,7 +613,48 @@ static void Ps5Renderer_BeginDraw(int width, int height, uint8 **pixels, int *pi
   *pitch = width * 4;
 }
 
+static void Ps5ApplyCrtFilter(uint8_t *pixels, int width, int height) {
+  if (g_config.crt_filter == 0)
+    return;
+  if (g_config.crt_filter >= 2) {
+    // Soften the 398x224 image a little, as a composite/CRT look, before the
+    // nearest-neighbour upscale.  One small row buffer: no full-frame copy.
+    uint32_t row[448];
+    for (int y = 0; y < height; y++) {
+      uint32_t *src = &((uint32_t *)pixels)[y * width];
+      if (width > (int)(sizeof(row) / sizeof(row[0])))
+        return;
+      memcpy(row, src, (size_t)width * sizeof(uint32_t));
+      for (int x = 1; x + 1 < width; x++) {
+        const uint32_t l = row[x - 1], c = row[x], r = row[x + 1];
+        const uint32_t a = c & 0xff000000u;
+        const uint32_t b = ((c & 0xffu) * 2 + (l & 0xffu) + (r & 0xffu)) >> 2;
+        const uint32_t g = ((c >> 8 & 0xffu) * 2 + (l >> 8 & 0xffu) + (r >> 8 & 0xffu)) >> 2;
+        const uint32_t red = ((c >> 16 & 0xffu) * 2 + (l >> 16 & 0xffu) + (r >> 16 & 0xffu)) >> 2;
+        src[x] = a | b | (g << 8) | (red << 16);
+      }
+    }
+  }
+  int strength = g_config.scanline_strength;
+  if (strength > 100)
+    strength = 100;
+  if (strength <= 0)
+    return;
+  uint8_t dim[256];
+  for (int i = 0; i < 256; i++)
+    dim[i] = (uint8_t)(i * (100 - strength) / 100);
+  for (int y = 1; y < height; y += 2) {
+    uint32_t *row = &((uint32_t *)pixels)[y * width];
+    for (int x = 0; x < width; x++) {
+      const uint32_t p = row[x];
+      row[x] = (p & 0xff000000u) | dim[p & 0xffu] | (dim[p >> 8 & 0xffu] << 8) |
+               (dim[p >> 16 & 0xffu] << 16);
+    }
+  }
+}
+
 static void Ps5Renderer_EndDraw(void) {
+  Ps5ApplyCrtFilter(g_ps5_frame, g_ps5_frame_w, g_ps5_frame_h);
   /* Wide-snes (398x224) fills the 16:9 screen; the authentic 4:3 mode is
      letterboxed as before. */
   int aspect = g_config.extended_aspect_ratio > 0 ? 0 : 1;
@@ -738,6 +784,7 @@ int main(int argc, char** argv) {
   printf("T: config parsed\n");
 
 #ifdef __PROSPERO__
+  ps5_rom_extract_set_allow_hacks(g_config.allow_rom_hacks);
   ps5_rom_extract_ensure_assets();
 #endif
   LoadAssets();
@@ -911,6 +958,13 @@ error_reading:;
 #endif
 
   bool running = true;
+#ifdef __PROSPERO__
+  // A 120 Hz-only display mode must not run the game at double speed.  If the
+  // presenter ended up on a mode faster than 60 Hz, the loop below paces it.
+  const bool force_60 = g_ps5_vk.refresh_mhz > 61000;
+#else
+  const bool force_60 = false;
+#endif
   uint32 lastTick = SDL_GetTicks();
   uint32 curTick = 0;
   uint32 frameCtr = 0;
@@ -983,6 +1037,8 @@ error_reading:;
       continue;
     }
 
+    UpdatePendingLoadShortcut();
+
     // Clear gamepad inputs when joypad directional inputs to avoid wonkiness
     if (g_input_state & 0xf0)
       g_gamepad[0].axis_buttons = 0;
@@ -1054,7 +1110,7 @@ error_reading:;
     // if vsync isn't working, delay manually
     curTick = SDL_GetTicks();
 
-    if (!g_snes->disableRender && !g_config.disable_frame_delay) {
+    if (!g_snes->disableRender && (!g_config.disable_frame_delay || force_60)) {
       static const uint8 delays[3] = { 17, 17, 16 }; // 60 fps
       lastTick += delays[frameCtr % 3];
 
@@ -1301,6 +1357,52 @@ static int RemapSdlButton(int button) {
   }
 }
 
+static bool IsLoadShortcut(uint32 cmd) {
+  return (cmd >= kKeys_Load && cmd <= kKeys_Load_Last) ||
+         (cmd >= kKeys_LoadRef && cmd <= kKeys_LoadRef_Last);
+}
+
+// A load-state shortcut must stay held for half a second.  L2+R2 is easy to
+// hit by accident; a tap now does nothing.  This applies to old smw.ini files
+// that still map Load to L2+R2 as well as the new L3+L2 default.
+static struct {
+  bool active;
+  uint8 gamepad;
+  SDL_JoystickID joystick;
+  uint32 mask, cmd;
+  int frames;
+} s_pending_load;
+
+static void QueueLoadShortcut(GamepadInfo *gi, uint32 cmd) {
+  s_pending_load.active = true;
+  s_pending_load.gamepad = gi->index;
+  s_pending_load.joystick = gi->joystick_id;
+  s_pending_load.mask = gi->modifiers;
+  s_pending_load.cmd = cmd;
+  s_pending_load.frames = 30;
+}
+
+static void UpdatePendingLoadShortcut(void) {
+  if (!s_pending_load.active)
+    return;
+  if (s_pending_load.gamepad >= 2) {
+    s_pending_load.active = false;
+    return;
+  }
+  GamepadInfo *gi = &g_gamepad[s_pending_load.gamepad];
+  if (gi->joystick_id != s_pending_load.joystick ||
+      (gi->modifiers & s_pending_load.mask) != s_pending_load.mask) {
+    s_pending_load.active = false;
+    return;
+  }
+  if (--s_pending_load.frames <= 0) {
+    const uint32 cmd = s_pending_load.cmd;
+    s_pending_load.active = false;
+    fprintf(stderr, "[SMW] gamepad load shortcut held\n");
+    HandleCommand(cmd, true);
+  }
+}
+
 static void HandleGamepadInput(GamepadInfo *gi, int button, bool pressed) {
   if (!!(gi->modifiers & (1 << button)) == pressed)
     return;
@@ -1312,6 +1414,10 @@ static void HandleGamepadInput(GamepadInfo *gi, int button, bool pressed) {
     if (pressed && ((cmd >= kKeys_Load && cmd <= kKeys_Save_Last) ||
                     cmd == kKeys_VolumeUp || cmd == kKeys_VolumeDown))
       fprintf(stderr, "[SMW] gamepad command %u\n", cmd);
+    if (pressed && IsLoadShortcut(cmd)) {
+      QueueLoadShortcut(gi, cmd);
+      return;
+    }
     HandleCommand(cmd, pressed);
   }
 }
