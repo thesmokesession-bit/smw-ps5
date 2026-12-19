@@ -953,7 +953,13 @@ error_reading:;
     HandleCommand(kKeys_Load + 0, true);
 
 #ifdef __PROSPERO__
-  if (!g_config.disable_update_check)
+  /* Auto-updates are paused in 1.3.0. The 1.2.0 updater could reset a console
+   * while downloading its signed asset; old clients must be protected by not
+   * publishing the .zip.sig name they look for. Set this to 1 only after the
+   * download path is re-validated and the updater's expected asset name is
+   * changed to a new, safe name. */
+  enum { kEnablePS5AutoUpdate = 0 };
+  if (kEnablePS5AutoUpdate && !g_config.disable_update_check)
     ps5_update_start();
 #endif
 

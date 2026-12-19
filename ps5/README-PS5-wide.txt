@@ -45,25 +45,26 @@ FEATURES
   - Experimental ROM hacks: [General] AllowRomHacks = 1 lets the asset builder
     try a non-vanilla 512 KiB US-base ROM. The hack must keep the vanilla
     asset layout; code/data changes elsewhere will not work. Off by default.
-  - Signed GitHub auto-updates: at each start it checks the latest release,
-    verifies its Ed25519-signed ZIP and installs it for the next start. User
-    files (smw.ini, rom/, saves/, smw_assets.dat) are preserved.
+  - Signed releases; auto-update downloads are paused in 1.3.0. The 1.2.0
+    updater's signed-asset download could reset a console. 1.3.0 is a manual
+    update and deliberately publishes no .zip.sig asset, so old installs fail
+    safely. Its detached signature is .zip.ed25519 for manual verification.
   - 4:3 fallback source exists in the repository (smw/), but this title is the
     16:9 wide build.
 
-AUTO-UPDATES
-  At each start the title asks GitHub for the latest SMW release. If it is
-  newer than this build it downloads the release ZIP and its .zip.sig, verifies
-  the Ed25519 signature and installs the title files. The running game is not
-  interrupted: a PS5 notification says an update is ready, and the new version
-  runs the next time you start the title. It deliberately leaves smw.ini, rom/,
-  saves/, smw_assets.dat and logs alone.
-  Turn the check off with [General] DisableUpdateCheck = 1 in smw.ini.
-  Version 1.2.0 introduced the updater. Install 1.3.0 or later once by hand if
-  you are on 1.1.1 or older, or if the 1.2.0 updater did not complete. Only
-  GitHub releases with both the ZIP and the matching .zip.sig are installed.
-  The private signing key is not in the repository; the public key is
-  docs/smw-update-key.pub.
+UPDATES AND SIGNING
+  Auto-update downloads are paused in 1.3.0. Version 1.2.0 introduced a signed
+  GitHub updater, but its download of the signed release asset could reset a
+  console. Version 1.3.0 keeps the code but does not start it, and
+  DisableUpdateCheck defaults to 1.
+  Update manually: replace the title files while keeping smw.ini, rom/, saves/
+  and smw_assets.dat. Auto-updates will return in a later release only after
+  the download path is validated.
+  The release is signed with Ed25519. 1.3.0's detached signature is
+  SuperMarioWorld-PS5-1.3.0.zip.ed25519 (not .zip.sig), checked against
+  docs/smw-update-key.pub. Do not rename it to .zip.sig: the paused 1.2.0
+  updater looks for that name, and 1.3.0 deliberately omits it so old clients
+  stop safely before downloading.
 
 REQUIREMENTS
   - A jailbroken PS5 with a homebrew loader that can run a signed eboot.bin
@@ -73,8 +74,7 @@ REQUIREMENTS
   - A DualSense or other SDL-compatible controller.
   - A 4K 60 Hz display for the target mode (1440p/1080p modes are also offered
     when available).
-  - Internet access for update checks (optional; the game still starts when
-    offline).
+  - No internet connection is required; update checks are paused in 1.3.0.
   - Your own US Super Mario World ROM: unheadered, exactly 524,288 bytes,
     SHA-1 6B47BB75D16514B6A476AA0C73A683A2A4C18765. A .smc with the usual
     512-byte copier header is also accepted. The ROM is not included.
@@ -86,7 +86,7 @@ REQUIREMENTS
 
 FILES IN THIS FOLDER
   eboot.bin            the signed PS5 title
-  cacert.pem           CA bundle used by the updater's HTTPS connection
+  cacert.pem           CA bundle for the paused updater's HTTPS connection
   sce_sys/param.json   title metadata (title id PPSA99451, version 1.3.0)
   sce_sys/icon0.png    home-screen icon
   sce_module/libc.prx  the SDK's libc module
@@ -119,7 +119,9 @@ INSTALL
      present when you delete it, put the ROM back before launching.
   6. To update, replace the title files but keep rom/ and saves/. The release
      does not include smw_assets.dat, so the next launch can rebuild it from
-     your ROM. Back up saves/ first.
+     your ROM. Back up saves/ first. Version 1.3.0 is manual: its automatic
+     update download is paused and no .zip.sig asset is published, so old
+     installs stop safely.
 
   If the title will not start: check that rom/ contains your unheadered US ROM
   (or .smc with header), that the path is exactly /data/homebrew/PPSA99451, and
@@ -150,7 +152,7 @@ CONFIGURATION (smw.ini)
   [Graphics] ScanlineStrength = 45     0..100 darkening of alternate lines
   [Sound]    AudioSamples = 512         low latency; use 1024/2048 if crackling
   [General]  DisableFrameDelay = 1      Vulkan FIFO paces the frame
-  [General]  DisableUpdateCheck = 0     1 = stop the automatic update check
+  [General]  DisableUpdateCheck = 1     update downloads are paused in 1.3.0
   [General]  AllowRomHacks = 0          experimental non-vanilla asset build
   [GamepadMap] EnableGamepad1/2 = true; Controls = ...; Save = L3+R3;
                Load = L3+L2 (hold about 0.5 s); VolumeUp/Down = L3+DpadUp/Down.
@@ -192,8 +194,9 @@ KNOWN LIMITATIONS
     built; progress is in smw.log.
   - Widescreen coverage is the wide-snes implementation and not every rare
     visual edge case has been play-tested; report reproducible issues.
-  - An update runs the next time the title starts; it does not relaunch the
-    running game. Version 1.2.0 introduced the updater.
+  - Automatic update downloads are paused in 1.3.0. Version 1.2.0 introduced
+    the updater; its signed-asset download could reset a console. 1.3.0 is a
+    manual update and publishes no .zip.sig, so old clients fail safely.
   - A homebrew loader is required; this is not a retail/PKG install.
 
 SOURCE AND RELEASES

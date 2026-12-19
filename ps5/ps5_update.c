@@ -342,6 +342,10 @@ static size_t ToBuffer(char *data, size_t size, size_t count, void *user) {
   return add;
 }
 
+/* A newer release is being downloaded: trace its redirect hops.  The API
+ * lookup on every other start stays quiet. */
+static int g_update_trace;
+
 /* GET a URL into a buffer (file == NULL) or an open file, following redirects
  * here.  Each host is resolved by the console and passed to curl through
  * CURLOPT_RESOLVE, so curl's own threaded resolver is never used. */
@@ -366,6 +370,8 @@ static int Fetch(const char *url, const char *accept, Buffer *buffer,
     char resolve[320], ip[INET_ADDRSTRLEN];
     inet_ntop(AF_INET, &address, ip, sizeof(ip));
     snprintf(resolve, sizeof(resolve), "%s:443:%s", host, ip);
+    if (g_update_trace)
+      fprintf(stderr, "[SMW] update: hop %d resolves %s to %s\n", hop, host, ip);
     struct curl_slist *resolve_list = curl_slist_append(NULL, resolve);
     struct curl_slist *headers = NULL;
     char header[512];
@@ -411,11 +417,16 @@ static int Fetch(const char *url, const char *accept, Buffer *buffer,
       curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, ToBuffer);
       curl_easy_setopt(curl, CURLOPT_WRITEDATA, buffer);
     }
+    if (g_update_trace)
+      fprintf(stderr, "[SMW] update: hop %d requesting %s\n", hop, host);
     const CURLcode result = curl_easy_perform(curl);
     long status = 0;
     char *location = NULL;
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
     curl_easy_getinfo(curl, CURLINFO_REDIRECT_URL, &location);
+    if (g_update_trace)
+      fprintf(stderr, "[SMW] update: hop %d got HTTP %ld, %s%s\n", hop, status,
+              curl_easy_strerror(result), location != NULL ? ", redirected" : "");
     const int redirect = result == CURLE_OK && status >= 300 && status < 400 &&
                          location != NULL && strncmp(location, "https://", 8) == 0 &&
                          strlen(location) < sizeof(current);
@@ -816,6 +827,7 @@ static void *RunUpdater(void *unused) {
   const char *repo = getenv("SMW_UPDATE_REPO");
   if (repo == NULL || repo[0] == '\0')
     repo = SMW_UPDATE_REPO;
+  fprintf(stderr, "[SMW] update: checking %s for a newer release\n", repo);
   char url[512];
   snprintf(url, sizeof(url), "https://api.github.com/repos/%s/releases/latest",
            repo);
@@ -861,19 +873,24 @@ static void *RunUpdater(void *unused) {
   free(release.data);
   fprintf(stderr, "[SMW] update: release %s found; this build is %s\n", tag,
           SMW_VERSION);
+  g_update_trace = 1;
   RemoveTree(UPDATE_DIR);
   if (MakeDirs(UPDATE_STAGE) != 0) {
     fprintf(stderr, "[SMW] update: cannot create %s: %s\n", UPDATE_STAGE,
             strerror(errno));
     return NULL;
   }
+  fprintf(stderr, "[SMW] update: downloading %s\n", sig_name);
   Buffer signature = {0};
   int ok = Fetch(sig_url, "application/octet-stream", &signature, NULL) == 0 &&
            signature.size == 64;
+  fprintf(stderr, "[SMW] update: signature download %s (%lu bytes)\n",
+          ok ? "ok" : "failed", (unsigned long)signature.size);
   if (!ok) {
     fprintf(stderr, "[SMW] update: no valid 64-byte signature for %s\n", tag);
     goto cleanup;
   }
+  fprintf(stderr, "[SMW] update: downloading %s\n", zip_name);
   FILE *zip = fopen(UPDATE_ZIP, "wb");
   static char zip_buffer[1 << 20];
   if (zip != NULL)
