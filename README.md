@@ -843,7 +843,9 @@ This is a native port, not an emulator.
   `smw.ini`. The auto-updater was verified end to end on a PS5: a temporary
   1.4.99 build downloaded and installed the live 1.5.0 release, passed the
   signature check, sent the restart notification, and preserved `smw.ini`,
-  `rom/`, `saves/` and `smw_assets.dat`. Please report reproducible problems.
+  `rom/`, `saves/` and `smw_assets.dat`. After a close and restart, the title
+  reported 1.5.0 and its update check found 1.5.0 the latest. Please report
+  reproducible problems.
 
 ## Build from source
 
