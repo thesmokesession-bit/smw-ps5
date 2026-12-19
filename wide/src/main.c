@@ -85,6 +85,12 @@ static uint32 g_win_flags = SDL_WINDOW_RESIZABLE;
 static SDL_Window *g_window;
 
 static uint8 g_paused, g_turbo, g_replay_turbo = true, g_cursor = true;
+static bool g_menu_open;
+static bool g_force_redraw;
+static int g_menu_selection;
+static struct {
+  uint8 crt_filter, scanline_strength, rumble, extended_aspect_ratio;
+} g_menu_initial;
 static uint8 g_current_window_scale;
 static uint32 g_input_state;
 static bool g_display_perf;
@@ -97,6 +103,13 @@ static struct RendererFuncs g_renderer_funcs;
 static GamepadInfo g_gamepad[2];
 
 static void UpdatePendingLoadShortcut(void);
+static void CancelPendingLoadShortcut(void);
+static void DrawSettingsMenu(uint8 *pixels, size_t pitch, int width, int height, int render_scale);
+static void MenuOpen(void);
+static void MenuClose(void);
+static void MenuToggle(void);
+static void MenuMove(int delta);
+static void MenuAdjust(int delta);
 
 #ifdef WS_TEST_AIDS
 static void DumpFrameBmp(const char *fn) {  // debug: dump the rendered frame as a BMP
@@ -464,6 +477,11 @@ static void DrawPpuFrameWithPerf(void) {
   if (g_got_mismatch_count)
     RenderNumber(pixel_buffer + pitch * render_scale, pitch, g_got_mismatch_count, render_scale == 4);
 
+#ifndef __PROSPERO__
+  if (g_menu_open)
+    DrawSettingsMenu(pixel_buffer, pitch, g_snes_width * render_scale,
+                     g_snes_height * render_scale, render_scale);
+#endif
   g_renderer_funcs.EndDraw();
 }
 
@@ -655,6 +673,9 @@ static void Ps5ApplyCrtFilter(uint8_t *pixels, int width, int height) {
 
 static void Ps5Renderer_EndDraw(void) {
   Ps5ApplyCrtFilter(g_ps5_frame, g_ps5_frame_w, g_ps5_frame_h);
+  if (g_menu_open)
+    DrawSettingsMenu(g_ps5_frame, (size_t)g_ps5_frame_w * 4,
+                     g_ps5_frame_w, g_ps5_frame_h, 1);
   /* Wide-snes (398x224) fills the 16:9 screen; the authentic 4:3 mode is
      letterboxed as before. */
   int aspect = g_config.extended_aspect_ratio > 0 ? 0 : 1;
@@ -730,6 +751,10 @@ static void Ps5Rumble(Uint16 low, Uint16 high, Uint32 ms) {
 static void Ps5UpdateRumble(void) {
   static uint8 prev_ground, prev_air, prev_hurt;
   static int have_prev;
+  if (!g_config.rumble) {
+    have_prev = 0;
+    return;
+  }
   uint8 gm = g_ram[0x100];
   if (gm < 0x10 || gm > 0x14) { have_prev = 0; return; }
   uint8 ground = g_ram[0x13EF];  /* player_on_ground_flag */
@@ -1032,13 +1057,17 @@ error_reading:;
       }
     }
 
-    if (g_paused != audiopaused) {
-      audiopaused = g_paused;
+    const bool frozen = g_paused || g_menu_open;
+    if (frozen != audiopaused) {
+      audiopaused = frozen;
       if (g_audio_device)
         SDL_PauseAudioDevice(g_audio_device, audiopaused);
     }
 
-    if (g_paused) {
+    if (frozen) {
+      if (g_menu_open || g_force_redraw)
+        DrawPpuFrameWithPerf();
+      g_force_redraw = false;
       SDL_Delay(16);
       continue;
     }
@@ -1134,6 +1163,8 @@ error_reading:;
     }
   }
 
+  if (g_menu_open)
+    MenuClose();
   if (g_config.autosave)
     HandleCommand(kKeys_Save + 0, true);
 
@@ -1198,6 +1229,299 @@ static void RenderNumber(uint8 *dst, size_t pitch, int n, uint8 big) {
     RenderDigit(dst + ((pitch + i + 4) << big), pitch, *s - '0', 0x404040, big);
   for (s = buf, i = 2 * 4; *s; s++, i += 8 * 4)
     RenderDigit(dst + (i << big), pitch, *s - '0', 0xffffff, big);
+}
+
+
+enum {
+  kSettings_CrtFilter,
+  kSettings_ScanlineStrength,
+  kSettings_Rumble,
+  kSettings_AspectRatio,
+  kSettings_RowCount,
+};
+
+static const char *const kSettingsLabels[kSettings_RowCount] = {
+  "CRT FILTER",
+  "SCANLINE STRENGTH",
+  "RUMBLE",
+  "ASPECT (NEXT LAUNCH)",
+};
+
+/* 5x7 font for the settings overlay.  Characters are stored in the same order
+ * as kMenuGlyphChars; each byte is one row, with bit 4 as the left column. */
+static const char kMenuGlyphChars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:-./()+";
+static const uint8 kMenuGlyphs[][7] = {
+  {0x00,0x00,0x00,0x00,0x00,0x00,0x00}, // space
+  {0x0E,0x11,0x11,0x1F,0x11,0x11,0x11}, // A
+  {0x1E,0x11,0x11,0x1E,0x11,0x11,0x1E}, // B
+  {0x0E,0x11,0x10,0x10,0x10,0x11,0x0E}, // C
+  {0x1E,0x11,0x11,0x11,0x11,0x11,0x1E}, // D
+  {0x1F,0x10,0x10,0x1E,0x10,0x10,0x1F}, // E
+  {0x1F,0x10,0x10,0x1E,0x10,0x10,0x10}, // F
+  {0x0E,0x11,0x10,0x17,0x11,0x11,0x0E}, // G
+  {0x11,0x11,0x11,0x1F,0x11,0x11,0x11}, // H
+  {0x0E,0x04,0x04,0x04,0x04,0x04,0x0E}, // I
+  {0x07,0x02,0x02,0x02,0x02,0x12,0x0C}, // J
+  {0x11,0x12,0x14,0x18,0x14,0x12,0x11}, // K
+  {0x10,0x10,0x10,0x10,0x10,0x10,0x1F}, // L
+  {0x11,0x1B,0x15,0x15,0x11,0x11,0x11}, // M
+  {0x11,0x11,0x19,0x15,0x13,0x11,0x11}, // N
+  {0x0E,0x11,0x11,0x11,0x11,0x11,0x0E}, // O
+  {0x1E,0x11,0x11,0x1E,0x10,0x10,0x10}, // P
+  {0x0E,0x11,0x11,0x11,0x15,0x12,0x0D}, // Q
+  {0x1E,0x11,0x11,0x1E,0x14,0x12,0x11}, // R
+  {0x0F,0x10,0x10,0x0E,0x01,0x01,0x1E}, // S
+  {0x1F,0x04,0x04,0x04,0x04,0x04,0x04}, // T
+  {0x11,0x11,0x11,0x11,0x11,0x11,0x0E}, // U
+  {0x11,0x11,0x11,0x11,0x11,0x0A,0x04}, // V
+  {0x11,0x11,0x11,0x15,0x15,0x1B,0x11}, // W
+  {0x11,0x11,0x0A,0x04,0x0A,0x11,0x11}, // X
+  {0x11,0x11,0x0A,0x04,0x04,0x04,0x04}, // Y
+  {0x1F,0x01,0x02,0x04,0x08,0x10,0x1F}, // Z
+  {0x0E,0x11,0x13,0x15,0x19,0x11,0x0E}, // 0
+  {0x04,0x0C,0x04,0x04,0x04,0x04,0x0E}, // 1
+  {0x0E,0x11,0x01,0x02,0x04,0x08,0x1F}, // 2
+  {0x1F,0x02,0x04,0x02,0x01,0x11,0x0E}, // 3
+  {0x02,0x06,0x0A,0x12,0x1F,0x02,0x02}, // 4
+  {0x1F,0x10,0x1E,0x01,0x01,0x11,0x0E}, // 5
+  {0x06,0x08,0x10,0x1E,0x11,0x11,0x0E}, // 6
+  {0x1F,0x01,0x02,0x04,0x08,0x08,0x08}, // 7
+  {0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E}, // 8
+  {0x0E,0x11,0x11,0x0F,0x01,0x02,0x0C}, // 9
+  {0x00,0x06,0x06,0x00,0x06,0x06,0x00}, // :
+  {0x00,0x00,0x00,0x1F,0x00,0x00,0x00}, // -
+  {0x00,0x00,0x00,0x00,0x00,0x06,0x06}, // .
+  {0x01,0x01,0x02,0x04,0x08,0x10,0x10}, // /
+  {0x02,0x04,0x08,0x08,0x08,0x04,0x02}, // (
+  {0x08,0x04,0x02,0x02,0x02,0x04,0x08}, // )
+  {0x00,0x04,0x04,0x1F,0x04,0x04,0x00}, // +
+};
+
+static void MenuFillRect(uint8 *pixels, size_t pitch, int width, int height,
+                         int x, int y, int w, int h, uint32 color, unsigned alpha) {
+  if (!pixels || w <= 0 || h <= 0)
+    return;
+  if (x < 0) { w += x; x = 0; }
+  if (y < 0) { h += y; y = 0; }
+  if (x + w > width) w = width - x;
+  if (y + h > height) h = height - y;
+  if (w <= 0 || h <= 0)
+    return;
+  const uint32 cr = (color >> 16) & 0xffu, cg = (color >> 8) & 0xffu, cb = color & 0xffu;
+  for (int yy = y; yy < y + h; yy++) {
+    uint32 *dst = (uint32 *)(pixels + (size_t)yy * pitch);
+    for (int xx = x; xx < x + w; xx++) {
+      if (alpha >= 255) {
+        dst[xx] = 0xFF000000u | (color & 0xffffffu);
+      } else {
+        const uint32 p = dst[xx];
+        const unsigned dr = (p >> 16) & 0xffu, dg = (p >> 8) & 0xffu, db = p & 0xffu;
+        const unsigned nr = (dr * (255 - alpha) + cr * alpha) / 255;
+        const unsigned ng = (dg * (255 - alpha) + cg * alpha) / 255;
+        const unsigned nb = (db * (255 - alpha) + cb * alpha) / 255;
+        dst[xx] = 0xFF000000u | (nr << 16) | (ng << 8) | nb;
+      }
+    }
+  }
+}
+
+static int MenuTextWidth(const char *text, int scale) {
+  return (int)strlen(text) * 6 * scale;
+}
+
+static void MenuTextDraw(uint8 *pixels, size_t pitch, int width, int height,
+                         int x, int y, int scale, const char *text, uint32 color) {
+  for (; *text; text++) {
+    char c = *text;
+    if (c >= 'a' && c <= 'z')
+      c = (char)(c - 'a' + 'A');
+    const char *p = strchr(kMenuGlyphChars, c);
+    const uint8 *rows = kMenuGlyphs[0];
+    if (p && p != kMenuGlyphChars + sizeof(kMenuGlyphChars) - 1)
+      rows = kMenuGlyphs[p - kMenuGlyphChars];
+    for (int row = 0; row < 7; row++) {
+      const uint8 bits = rows[row];
+      for (int col = 0; col < 5; col++) {
+        if (bits & (1u << (4 - col)))
+          MenuFillRect(pixels, pitch, width, height,
+                       x + col * scale, y + row * scale, scale, scale, color, 255);
+      }
+    }
+    x += 6 * scale;
+  }
+}
+
+static void MenuTextOutlined(uint8 *pixels, size_t pitch, int width, int height,
+                             int x, int y, int scale, const char *text, uint32 color,
+                             int shadow) {
+  MenuTextDraw(pixels, pitch, width, height, x + shadow, y + shadow, scale, text, 0x000000);
+  MenuTextDraw(pixels, pitch, width, height, x, y, scale, text, color);
+}
+
+static void MenuResetGamepadCommands(void) {
+  g_input_state = 0;
+  for (int i = 0; i < 2; i++) {
+    memset(g_gamepad[i].last_cmd, 0, sizeof(g_gamepad[i].last_cmd));
+    g_gamepad[i].axis_buttons = 0;
+  }
+}
+
+static void MenuOpen(void) {
+  if (g_menu_open)
+    return;
+  g_menu_open = true;
+  g_menu_selection = 0;
+  g_menu_initial.crt_filter = g_config.crt_filter;
+  g_menu_initial.scanline_strength = g_config.scanline_strength;
+  g_menu_initial.rumble = g_config.rumble ? 1 : 0;
+  g_menu_initial.extended_aspect_ratio = g_config.extended_aspect_ratio;
+  MenuResetGamepadCommands();
+  CancelPendingLoadShortcut();
+#ifdef __PROSPERO__
+  Ps5Rumble(0, 0, 0);
+#endif
+  fprintf(stderr, "[SMW] settings menu opened\n");
+}
+
+static void MenuClose(void) {
+  if (!g_menu_open)
+    return;
+  unsigned mask = 0;
+  if (g_config.crt_filter != g_menu_initial.crt_filter)
+    mask |= kConfigSave_CrtFilter;
+  if (g_config.scanline_strength != g_menu_initial.scanline_strength)
+    mask |= kConfigSave_ScanlineStrength;
+  if ((g_config.rumble ? 1 : 0) != g_menu_initial.rumble)
+    mask |= kConfigSave_Rumble;
+  if (g_config.extended_aspect_ratio != g_menu_initial.extended_aspect_ratio)
+    mask |= kConfigSave_AspectRatio;
+  if (mask && !ConfigSaveMenuSettings(mask))
+    fprintf(stderr, "[SMW] settings menu: could not save smw.ini\n");
+  g_menu_open = false;
+  MenuResetGamepadCommands();
+  if (g_paused)  // clear the overlay even though the host pause skips drawing
+    g_force_redraw = true;
+  fprintf(stderr, "[SMW] settings menu closed\n");
+}
+
+static void MenuToggle(void) {
+  if (g_menu_open)
+    MenuClose();
+  else
+    MenuOpen();
+}
+
+static void MenuMove(int delta) {
+  g_menu_selection = (g_menu_selection + delta + kSettings_RowCount) % kSettings_RowCount;
+}
+
+static void MenuAdjust(int delta) {
+  switch (g_menu_selection) {
+  case kSettings_CrtFilter: {
+    int v = g_config.crt_filter;
+    if (v > 2)
+      v = 0;
+    v = (v + (delta < 0 ? 2 : 1)) % 3;
+    g_config.crt_filter = (uint8)v;
+    break;
+  }
+  case kSettings_ScanlineStrength: {
+    int v = g_config.scanline_strength;
+    if (v > 100)
+      v = 100;
+    v += delta * 5;
+    if (v < 0) v = 0;
+    if (v > 100) v = 100;
+    g_config.scanline_strength = (uint8)v;
+    break;
+  }
+  case kSettings_Rumble:
+    g_config.rumble = !g_config.rumble;
+#ifdef __PROSPERO__
+    if (!g_config.rumble)
+      Ps5Rumble(0, 0, 0);
+#endif
+    break;
+  case kSettings_AspectRatio:
+    g_config.extended_aspect_ratio = g_config.extended_aspect_ratio ? 0 : 71;
+    break;
+  }
+}
+
+static const char *MenuValue(int row, char *buf, size_t size) {
+  switch (row) {
+  case kSettings_CrtFilter: {
+    static const char *const names[] = { "OFF", "SCANLINES", "SOFT CRT" };
+    unsigned v = g_config.crt_filter;
+    return names[v > 2 ? 2 : v];
+  }
+  case kSettings_ScanlineStrength:
+    snprintf(buf, size, "%u/100", (unsigned)(g_config.scanline_strength > 100 ? 100 : g_config.scanline_strength));
+    return buf;
+  case kSettings_Rumble:
+    return g_config.rumble ? "ON" : "OFF";
+  case kSettings_AspectRatio:
+    return g_config.extended_aspect_ratio ? "16:9" : "4:3";
+  }
+  return "";
+}
+
+static void DrawSettingsMenu(uint8 *pixels, size_t pitch, int width, int height,
+                             int render_scale) {
+  if (!g_menu_open || !pixels || width <= 0 || height <= 0)
+    return;
+  const int s = render_scale > 0 ? render_scale : 1;
+  const int game_w = width / s;
+  const int ui = game_w >= 320 ? 2 : 1;
+  const int font = ui * s;
+  const int help = s;
+  const int row_step = 7 * font + 4 * s;
+  const int help_step = 7 * help + 2 * s;
+  const int pad = 8 * s, gap_title = 6 * s, gap_help = 6 * s;
+  const int panel_h = pad + 7 * font + gap_title + kSettings_RowCount * row_step +
+                      gap_help + 3 * help_step + pad;
+  const int margin = 8 * s;
+  const int panel_w = width - 2 * margin;
+  const int panel_x = margin;
+  int panel_y = (height - panel_h) / 2;
+  if (panel_y < 0)
+    panel_y = 0;
+  MenuFillRect(pixels, pitch, width, height, 0, 0, width, height, 0x000000, 96);
+  MenuFillRect(pixels, pitch, width, height, panel_x - 2 * s, panel_y - 2 * s,
+               panel_w + 4 * s, panel_h + 4 * s, 0xD8B66A, 255);
+  MenuFillRect(pixels, pitch, width, height, panel_x, panel_y, panel_w, panel_h,
+               0x0B1524, 238);
+  const int left = panel_x + 10 * s;
+  const int right = panel_x + panel_w - 10 * s;
+  int y = panel_y + pad;
+  const int title_w = MenuTextWidth("SETTINGS", font);
+  MenuTextOutlined(pixels, pitch, width, height, panel_x + (panel_w - title_w) / 2, y,
+                   font, "SETTINGS", 0xFFFFFF, s);
+  y += 7 * font + gap_title;
+  for (int r = 0; r < kSettings_RowCount; r++) {
+    char value_buf[32];
+    const char *value = MenuValue(r, value_buf, sizeof value_buf);
+    const bool selected = r == g_menu_selection;
+    if (selected)
+      MenuFillRect(pixels, pitch, width, height, left - 3 * s, y - 2 * s,
+                   (right - left) + 6 * s, row_step - 2 * s, 0x2A4B7E, 235);
+    const uint32 label_color = selected ? 0xFFFFFF : 0xDCDCDC;
+    const uint32 value_color = selected ? 0xFFF1A0 : 0xFFD86A;
+    MenuTextOutlined(pixels, pitch, width, height, left + 2 * s, y, font,
+                     kSettingsLabels[r], label_color, s);
+    MenuTextOutlined(pixels, pitch, width, height, right - MenuTextWidth(value, font), y,
+                     font, value, value_color, s);
+    y += row_step;
+  }
+  y += gap_help - (row_step - 7 * font);
+  MenuTextOutlined(pixels, pitch, width, height, left, y, help,
+                   "UP/DOWN SELECT   LEFT/RIGHT CHANGE", 0xB8CCE8, s);
+  y += help_step;
+  MenuTextOutlined(pixels, pitch, width, height, left, y, help,
+                   "CROSS CHANGE   CIRCLE SAVE/CLOSE", 0xB8CCE8, s);
+  y += help_step;
+  MenuTextOutlined(pixels, pitch, width, height, left, y, help,
+                   "AUTO-UPDATES: PAUSED", 0xC8B080, s);
 }
 
 static void HandleCommand(uint32 j, bool pressed) {
@@ -1278,6 +1602,7 @@ static void HandleCommand(uint32 j, bool pressed) {
       break;
     case kKeys_VolumeUp:
     case kKeys_VolumeDown: HandleVolumeAdjustment(j == kKeys_VolumeUp ? 1 : -1); break;
+    case kKeys_Menu: MenuToggle(); break;
     default: assert(0);
     }
   }
@@ -1285,6 +1610,24 @@ static void HandleCommand(uint32 j, bool pressed) {
 
 static void HandleInput(int keyCode, int keyMod, bool pressed) {
   int j = FindCmdForSdlKey(keyCode, (SDL_Keymod)keyMod);
+  if (g_menu_open) {
+    if (!pressed)
+      return;
+    if (j == kKeys_Menu || keyCode == SDLK_ESCAPE) {
+      MenuClose();
+      return;
+    }
+    switch (keyCode) {
+    case SDLK_UP: case SDLK_w: MenuMove(-1); break;
+    case SDLK_DOWN: case SDLK_s: MenuMove(1); break;
+    case SDLK_LEFT: case SDLK_a: MenuAdjust(-1); break;
+    case SDLK_RIGHT: case SDLK_d: MenuAdjust(1); break;
+    case SDLK_RETURN: case SDLK_KP_ENTER: case SDLK_SPACE: MenuAdjust(1); break;
+    case SDLK_BACKSPACE: MenuClose(); break;
+    default: break;
+    }
+    return;
+  }
   if (j != 0)
     HandleCommand(j, pressed);
 }
@@ -1379,6 +1722,10 @@ static struct {
   int frames;
 } s_pending_load;
 
+static void CancelPendingLoadShortcut(void) {
+  s_pending_load.active = false;
+}
+
 static void QueueLoadShortcut(GamepadInfo *gi, uint32 cmd) {
   s_pending_load.active = true;
   s_pending_load.gamepad = gi->index;
@@ -1413,6 +1760,25 @@ static void HandleGamepadInput(GamepadInfo *gi, int button, bool pressed) {
   if (!!(gi->modifiers & (1 << button)) == pressed)
     return;
   gi->modifiers ^= 1 << button;
+  if (g_menu_open) {
+    if (!pressed)
+      return;
+    const uint32 cmd = FindCmdForGamepadButton(button + gi->index * kGamepadBtn_Count, gi->modifiers);
+    if (cmd == kKeys_Menu) {
+      MenuClose();
+      return;
+    }
+    switch (button) {
+    case kGamepadBtn_DpadUp: MenuMove(-1); break;
+    case kGamepadBtn_DpadDown: MenuMove(1); break;
+    case kGamepadBtn_DpadLeft: MenuAdjust(-1); break;
+    case kGamepadBtn_DpadRight: MenuAdjust(1); break;
+    case kGamepadBtn_A: MenuAdjust(1); break;
+    case kGamepadBtn_B: case kGamepadBtn_Start: case kGamepadBtn_Back: MenuClose(); break;
+    default: break;
+    }
+    return;
+  }
   if (pressed)
     gi->last_cmd[button] = FindCmdForGamepadButton(button + gi->index * kGamepadBtn_Count, gi->modifiers);
   if (gi->last_cmd[button] != 0) {

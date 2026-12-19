@@ -12,7 +12,7 @@ enum {
   kKeyMod_Ctrl = 0x1000,
 };
 
-Config g_config = { .scanline_strength = 45 };
+Config g_config = { .scanline_strength = 45, .rumble = true };
 
 #define REMAP_SDL_KEYCODE(key) ((key) & SDLK_SCANCODE_MASK ? kKeyMod_ScanCode : 0) | (key) & (kKeyMod_ScanCode - 1)
 #define _(x) REMAP_SDL_KEYCODE(x)
@@ -40,8 +40,8 @@ static const uint16 kDefaultKbdControls[kKeys_Total] = {
   _(SDLK_w), _(SDLK_q), S(SDLK_r),
   // ClearKeyLog, StopReplay, Fullscreen, Reset, Pause, PauseDimmed, Turbo, ReplayTurbo, WindowBigger, WindowSmaller, DisplayPerf, ToggleRenderer
   _(SDLK_k), _(SDLK_l), A(SDLK_RETURN), C(SDLK_r), S(SDLK_p), _(SDLK_p), _(SDLK_TAB), _(SDLK_t), N, N, _(SDLK_f), _(SDLK_r),
-  // VolumeUp VolumeDown
-  0, 0,
+  // VolumeUp VolumeDown Menu
+  0, 0, _(SDLK_m),
 };
 #undef _
 #undef A
@@ -62,7 +62,7 @@ static const KeyNameId kKeyNameId[] = {
   M(Load), M(Save), M(Replay), M(LoadRef), M(ReplayRef),
   S(CheatLife), S(CheatJump), S(ToggleWhichFrame),
   S(ClearKeyLog), S(StopReplay), S(Fullscreen), S(Reset),
-  S(Pause), S(PauseDimmed), S(Turbo), S(ReplayTurbo), S(WindowBigger), S(WindowSmaller), S(VolumeUp), S(VolumeDown), S(DisplayPerf), S(ToggleRenderer),
+  S(Pause), S(PauseDimmed), S(Turbo), S(ReplayTurbo), S(WindowBigger), S(WindowSmaller), S(VolumeUp), S(VolumeDown), S(DisplayPerf), S(ToggleRenderer), S(Menu),
 };
 #undef S
 #undef M
@@ -169,6 +169,7 @@ static uint16 joymap_first[kGamepadBtn_Count * 2];  // 2 gamepads
 static GamepadMapEnt *joymap_ents;
 static int joymap_size;
 static uint8 has_assigned_joypad_controls;
+static bool has_assigned_gamepad_menu;
 
 static int CountBits32(uint32 n) {
   int count = 0;
@@ -284,6 +285,12 @@ static void RegisterDefaultKeys(void) {
     for (int i = 0; i < countof(kDefaultGamepadCmds); i++)
       GamepadMap_Add(kDefaultGamepadCmds[i] + kGamepadBtn_Count, 0, kKeys_ControlsP2 + i);
   }
+  if (!has_assigned_gamepad_menu) {
+    /* Existing smw.ini files predate the in-game settings menu.  Give them the
+     * same L3+Touchpad default without overwriting an explicit Menu mapping. */
+    GamepadMap_Add(kGamepadBtn_Touchpad, 1u << kGamepadBtn_L3, kKeys_Menu);
+    GamepadMap_Add(kGamepadBtn_Touchpad + kGamepadBtn_Count, 1u << kGamepadBtn_L3, kKeys_Menu);
+  }
 }
 
 static int GetIniSection(const char *s) {
@@ -350,6 +357,8 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
       for (int i = 0; i < countof(kKeyNameId); i++) {
         if (StringEqualsNoCase(key, kKeyNameId[i].name)) {
           int id = kKeyNameId[i].id;
+          if (id == kKeys_Menu)
+            has_assigned_gamepad_menu = true;
           has_assigned_joypad_controls |= (id == kKeys_Controls) ? 1 : (id == kKeys_ControlsP2) ? 2 : 0;
           ParseGamepadArray(id == kKeys_ControlsP2 ? 1 : 0, value, kKeyNameId[i].id, kKeyNameId[i].size);
           return true;
@@ -453,6 +462,8 @@ static bool HandleIniConfig(int section, const char *key, char *value) {
       return ParseBool(value, &g_config.disable_update_check);
     } else if (StringEqualsNoCase(key, "AllowRomHacks")) {
       return ParseBool(value, &g_config.allow_rom_hacks);
+    } else if (StringEqualsNoCase(key, "Rumble")) {
+      return ParseBool(value, &g_config.rumble);
     }
   } else if (section == 4) {
   }
@@ -495,15 +506,197 @@ static bool ParseOneConfigFile(const char *filename, int depth) {
   return true;
 }
 
+static char g_config_file_path[1024];
+
 void ParseConfigFile(const char *filename) {
   g_config.msuvolume = 100;  // default msu volume, 100%
   g_config.save_playthrough = true;
 
-  if (filename != NULL || !ParseOneConfigFile("smw.user.ini", 0)) {
-    if (filename == NULL)
-      filename = "smw.ini";
-    if (!ParseOneConfigFile(filename, 0))
-      fprintf(stderr, "Warning: Unable to read config file %s\n", filename);
+  const char *loaded = filename;
+  if (filename == NULL) {
+    if (ParseOneConfigFile("smw.user.ini", 0))
+      loaded = "smw.user.ini";
+    else {
+      loaded = "smw.ini";
+      if (!ParseOneConfigFile(loaded, 0))
+        fprintf(stderr, "Warning: Unable to read config file %s\n", loaded);
+    }
+  } else if (!ParseOneConfigFile(filename, 0)) {
+    fprintf(stderr, "Warning: Unable to read config file %s\n", filename);
   }
+  if (loaded == NULL)
+    loaded = "smw.ini";
+  snprintf(g_config_file_path, sizeof g_config_file_path, "%s", loaded);
   RegisterDefaultKeys();
+}
+
+/* Update the few menu-editable settings in the loaded smw.ini.  The file is
+ * copied line by line so unrelated settings and comments survive.  A missing
+ * key gets a short appended section instead of touching the rest of the file;
+ * duplicate sections are valid to the parser. */
+bool ConfigSaveMenuSettings(unsigned mask) {
+  if (g_config_file_path[0] == '\0')
+    return false;
+
+  typedef struct {
+    int section;
+    const char *key;
+    char value[32];
+    bool found;
+    unsigned bit;
+  } MenuSetting;
+  MenuSetting settings[] = {
+    { 1, "CrtFilter", "", false, kConfigSave_CrtFilter },
+    { 1, "ScanlineStrength", "", false, kConfigSave_ScanlineStrength },
+    { 1, "ExtendedAspectRatio", "", false, kConfigSave_AspectRatio },
+    { 3, "Rumble", "", false, kConfigSave_Rumble },
+  };
+  unsigned crt = g_config.crt_filter > 2 ? 2 : g_config.crt_filter;
+  unsigned strength = g_config.scanline_strength > 100 ? 100 : g_config.scanline_strength;
+  snprintf(settings[0].value, sizeof settings[0].value, "%u", crt);
+  snprintf(settings[1].value, sizeof settings[1].value, "%u", strength);
+  snprintf(settings[2].value, sizeof settings[2].value, "%u", (unsigned)g_config.extended_aspect_ratio);
+  snprintf(settings[3].value, sizeof settings[3].value, "%u", g_config.rumble ? 1u : 0u);
+
+  size_t len = 0;
+  char *data = (char *)ReadWholeFile(g_config_file_path, &len);
+  size_t cap = (data ? len : 0) + 4096;
+  char *out = (char *)malloc(cap);
+  if (!out) {
+    free(data);
+    return false;
+  }
+  size_t out_len = 0;
+  int section = -2;
+  if (data) {
+    size_t at = 0;
+    while (at < len) {
+      const size_t line_start = at;
+      while (at < len && data[at] != '\n')
+        at++;
+      if (at < len)
+        at++;
+      const size_t line_len = at - line_start;
+      size_t text_len = line_len;
+      if (text_len && data[line_start + text_len - 1] == '\n')
+        text_len--;
+      if (text_len && data[line_start + text_len - 1] == '\r')
+        text_len--;
+      char line[1024];
+      size_t n = text_len < sizeof line - 1 ? text_len : sizeof line - 1;
+      memcpy(line, data + line_start, n);
+      line[n] = 0;
+      const char *t = line;
+      while (*t == ' ' || *t == '\t')
+        t++;
+      bool replaced = false;
+      if (*t == '[') {
+        char sec[64];
+        const char *close = strchr(t, ']');
+        size_t sl = close ? (size_t)(close - t + 1) : 0;
+        if (sl >= sizeof sec)
+          sl = sizeof sec - 1;
+        memcpy(sec, t, sl);
+        sec[sl] = 0;
+        section = GetIniSection(sec);
+      } else if (*t && *t != '#' && *t != ';') {
+        const char *eq = strchr(t, '=');
+        if (eq) {
+          size_t kl = (size_t)(eq - t);
+          while (kl && (t[kl - 1] == ' ' || t[kl - 1] == '\t'))
+            kl--;
+          if (kl < 64) {
+            char key[64];
+            memcpy(key, t, kl);
+            key[kl] = 0;
+            for (size_t e = 0; e < countof(settings); e++) {
+              if ((settings[e].bit & mask) && !settings[e].found &&
+                  settings[e].section == section &&
+                  StringEqualsNoCase(key, settings[e].key)) {
+                int w = snprintf(out + out_len, cap - out_len, "%s = %s\n",
+                                 settings[e].key, settings[e].value);
+                if (w < 0 || (size_t)w >= cap - out_len) {
+                  free(out);
+                  free(data);
+                  return false;
+                }
+                out_len += (size_t)w;
+                settings[e].found = true;
+                replaced = true;
+              }
+            }
+          }
+        }
+      }
+      if (!replaced) {
+        if (out_len + line_len + 1 > cap) {
+          free(out);
+          free(data);
+          return false;
+        }
+        memcpy(out + out_len, data + line_start, line_len);
+        out_len += line_len;
+      }
+    }
+  }
+  const int section_ids[] = { 1, 3 };
+  const char *section_headers[] = { "[Graphics]", "[General]" };
+  for (size_t si = 0; si < countof(section_ids); si++) {
+    bool any = false;
+    for (size_t e = 0; e < countof(settings); e++)
+      if ((settings[e].bit & mask) && !settings[e].found &&
+          settings[e].section == section_ids[si])
+        any = true;
+    if (!any)
+      continue;
+    if (out_len && out[out_len - 1] != '\n') {
+      if (out_len + 1 >= cap) { free(out); free(data); return false; }
+      out[out_len++] = '\n';
+    }
+    int w = snprintf(out + out_len, cap - out_len, "\n%s\n", section_headers[si]);
+    if (w < 0 || (size_t)w >= cap - out_len) { free(out); free(data); return false; }
+    out_len += (size_t)w;
+    for (size_t e = 0; e < countof(settings); e++) {
+      if (!(settings[e].bit & mask) || settings[e].found ||
+          settings[e].section != section_ids[si])
+        continue;
+      w = snprintf(out + out_len, cap - out_len, "%s = %s\n",
+                   settings[e].key, settings[e].value);
+      if (w < 0 || (size_t)w >= cap - out_len) { free(out); free(data); return false; }
+      out_len += (size_t)w;
+    }
+  }
+  if (out_len >= cap) { free(out); free(data); return false; }
+  out[out_len] = 0;
+
+  char tmp[1200];
+  if (snprintf(tmp, sizeof tmp, "%s.tmp", g_config_file_path) >= (int)sizeof tmp) {
+    free(out);
+    free(data);
+    return false;
+  }
+  FILE *f = fopen(tmp, "wb");
+  bool ok = f != NULL;
+  if (ok && fwrite(out, 1, out_len, f) != out_len)
+    ok = false;
+  if (ok && fflush(f) != 0)
+    ok = false;
+  if (f && fclose(f) != 0)
+    ok = false;
+  if (!ok) {
+    if (f)
+      remove(tmp);
+    free(out);
+    free(data);
+    return false;
+  }
+  if (rename(tmp, g_config_file_path) != 0) {
+    remove(tmp);
+    free(out);
+    free(data);
+    return false;
+  }
+  free(out);
+  free(data);
+  return true;
 }

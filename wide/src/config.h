@@ -37,6 +37,7 @@ enum {
   kKeys_ToggleRenderer,
   kKeys_VolumeUp,
   kKeys_VolumeDown,
+  kKeys_Menu,
   kKeys_Total,
 };
 
@@ -72,6 +73,7 @@ typedef struct Config {
   bool disable_frame_delay;
   bool disable_update_check;
   bool allow_rom_hacks;
+  bool rumble;
   bool save_playthrough;
   uint8 msuvolume;
   uint32 features0;
@@ -118,5 +120,12 @@ enum {
 extern Config g_config;
 
 void ParseConfigFile(const char *filename);
+enum {
+  kConfigSave_CrtFilter = 1,
+  kConfigSave_ScanlineStrength = 2,
+  kConfigSave_AspectRatio = 4,
+  kConfigSave_Rumble = 8,
+};
+bool ConfigSaveMenuSettings(unsigned mask);
 int FindCmdForSdlKey(SDL_Keycode code, SDL_Keymod mod);
 int FindCmdForGamepadButton(int button, uint32 modifiers);

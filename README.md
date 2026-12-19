@@ -30,14 +30,15 @@ only game artwork included.</b></p>
 |---|---|
 | Title | Super Mario World (USA) |
 | PS5 title ID | `PPSA99451` |
-| Current release | 1.3.0 |
+| Current release | 1.4.0 |
 | Output | 3840×2160 at 59.94 Hz on a 4K 60 Hz display |
 | Game frame | 398×224, 16:9 widescreen, no stretching |
 | Tested on | Jailbroken PS5, firmware 13.60 |
 | Game data | Not included — bring your own US ROM |
 | Asset build | Automatic on the PS5 from `PPSA99451/rom/` |
-| Auto-updates | Paused in 1.3.0; manual update. Releases remain signed. |
+| Auto-updates | Paused in 1.4.0; manual update. Releases remain signed. |
 | CRT filter | Optional scanlines / soft blend for the 398×224 image |
+| In-game menu | L3+Touchpad or M — CRT, scanline strength, rumble, aspect |
 
 ## Contents
 
@@ -137,11 +138,15 @@ only game artwork included.</b></p>
 - **Select:** the SNES Select button is the DualSense touchpad click by default.
   Create (`Back`) remains available if you prefer it.
 - **Rumble:** a short low-frequency pulse when Mario lands, and a stronger pulse
-  when he is hurt. It is driven by the game's own player flags.
+  when he is hurt. It is driven by the game's own player flags and can be
+  toggled in the settings menu.
 - **Save-state shortcut:** hold L3 and click R3 to save state slot 1.
 - **Load-state shortcut:** hold L3 and press L2, keeping both held for about
   half a second, to load state slot 1. A quick tap is ignored.
 - **Volume shortcuts:** hold L3 and press D-pad Up/Down.
+- **Settings menu:** hold L3 and press the touchpad, or press **M** on a
+  keyboard. It pauses the game and has CRT filter, scanline strength, rumble
+  and aspect-ratio (next launch) options.
 - All controls and shortcuts are ordinary mappings in `smw.ini`; the controller
   layout can be remapped.
 
@@ -196,22 +201,22 @@ only game artwork included.</b></p>
   use a different region will not work. Keep a vanilla copy of the ROM and
   assets if you want to switch back.
 
-### Signed releases (auto-updates paused in 1.3.0)
+### Signed releases (auto-updates paused in 1.4.0)
 
 - Releases are signed with an **Ed25519** key. The private key is kept off
   GitHub; the public key is `docs/smw-update-key.pub`.
 - Version 1.2.0 introduced a signed GitHub auto-updater. Its signed-asset
   download could reset a console, so automatic update downloads are **paused in
-  1.3.0**. The updater code remains in the title but is not started, and
+  1.4.0**. The updater code remains in the title but is not started, and
   `DisableUpdateCheck` defaults to 1.
-- The 1.3.0 GitHub release deliberately has **no**
-  `SuperMarioWorld-PS5-1.3.0.zip.sig` asset. The 1.2.0 updater and older test
+- The 1.4.0 GitHub release deliberately has **no**
+  `SuperMarioWorld-PS5-1.4.0.zip.sig` asset. The 1.2.0 updater and older test
   builds look for that exact name, so they stop safely before downloading. Do
   not upload or rename a signature to `.zip.sig`.
-- The 1.3.0 ZIP's detached signature is published as
-  `SuperMarioWorld-PS5-1.3.0.zip.ed25519` for manual verification. It is not
+- The 1.4.0 ZIP's detached signature is published as
+  `SuperMarioWorld-PS5-1.4.0.zip.ed25519` for manual verification. It is not
   used for automatic updates yet.
-- Update to 1.3.0 manually by replacing the title files while preserving
+- Update to 1.4.0 manually by replacing the title files while preserving
   `rom/`, `saves/` and `smw.ini`. Auto-downloads will return in a later release
   only after the download path is validated without risking a console.
 
@@ -244,7 +249,7 @@ only game artwork included.</b></p>
   for testing.
 - A 4K/60 Hz display for the target mode; 1440p and 1080p modes are also
   offered by the presenter if the display does not offer 4K.
-- No internet connection is required for 1.3.0; auto-update checks are paused.
+- No internet connection is required for 1.4.0; auto-update checks are paused.
 
 **Your game data**
 
@@ -272,28 +277,28 @@ contain a `.pkg`; it is a homebrew title folder that you copy to the console.
 
 The latest signed build is attached to the
 [latest release](https://github.com/thesmokesession-bit/smw-ps5/releases/latest).
-At the time of writing it is version 1.3.0.
+At the time of writing it is version 1.4.0.
 
 ### 1. Download and verify
 
 Download these files from the release page:
 
-- `SuperMarioWorld-PS5-1.3.0.zip`
-- `SuperMarioWorld-PS5-1.3.0.zip.sha256`
-- `SuperMarioWorld-PS5-1.3.0.zip.ed25519` — detached Ed25519 signature over the
+- `SuperMarioWorld-PS5-1.4.0.zip`
+- `SuperMarioWorld-PS5-1.4.0.zip.sha256`
+- `SuperMarioWorld-PS5-1.4.0.zip.ed25519` — detached Ed25519 signature over the
   ZIP's SHA-256 digest for manual verification (not needed for a manual install)
 
-A manual install only needs the ZIP. 1.3.0 deliberately does not publish a
+A manual install only needs the ZIP. 1.4.0 deliberately does not publish a
 `.zip.sig` asset; that is the name the paused 1.2.0 updater looks for, and
 omitting it makes old clients stop safely. The signature uses `.ed25519`.
 
 Verify the zip (optional but recommended). On macOS:
 
 ```sh
-shasum -a 256 -c SuperMarioWorld-PS5-1.3.0.zip.sha256
+shasum -a 256 -c SuperMarioWorld-PS5-1.4.0.zip.sha256
 ```
 
-On Linux, use `sha256sum -c SuperMarioWorld-PS5-1.3.0.zip.sha256` instead.
+On Linux, use `sha256sum -c SuperMarioWorld-PS5-1.4.0.zip.sha256` instead.
 
 ### 2. Unzip
 
@@ -390,9 +395,9 @@ logs the reason. Put your US ROM in `rom/` and launch again.
 
 ### 6. Updates
 
-Version 1.3.0 is a **manual update**. Automatic update downloads are paused in
+Version 1.4.0 is a **manual update**. Automatic update downloads are paused in
 this release because the signed-asset download in 1.2.0 could reset a console.
-The 1.2.0 updater and older test builds look for a `.zip.sig` asset; 1.3.0 has
+The 1.2.0 updater and older test builds look for a `.zip.sig` asset; 1.4.0 has
 none, so those old clients stop safely instead of downloading. Do not rename
 the `.zip.ed25519` signature to `.zip.sig`.
 
@@ -414,15 +419,15 @@ folder, re-register/refresh the homebrew list.
 
 ## Updates and signing
 
-**Auto-update downloads are paused in 1.3.0.** Version 1.2.0 introduced a signed
+**Auto-update downloads are paused in 1.4.0.** Version 1.2.0 introduced a signed
 GitHub updater, but its download of the signed release asset could reset a
-console. Version 1.3.0 keeps the updater code but does not start it, and its
+console. Version 1.4.0 keeps the updater code but does not start it, and its
 `DisableUpdateCheck` default is 1.
 
-The 1.3.0 release deliberately has **no**
-`SuperMarioWorld-PS5-1.3.0.zip.sig` asset. Version 1.2.0 clients and the older
+The 1.4.0 release deliberately has **no**
+`SuperMarioWorld-PS5-1.4.0.zip.sig` asset. Version 1.2.0 clients and the older
 test builds look for that exact name and stop safely before downloading when it
-is absent. Do not upload or rename a signature to `.zip.sig`. The 1.3.0 release
+is absent. Do not upload or rename a signature to `.zip.sig`. The 1.4.0 release
 is a manual update: replace the title files while preserving `rom/`, `saves/`
 and `smw.ini`; back up `saves/` first. If `smw_assets.dat` is absent it is
 rebuilt from the ROM on the next launch. Auto-updates will be restored in a
@@ -440,14 +445,14 @@ MCowBQYDK2VwAyEAUvkR94J9TPdUx9prcZYPYow2BxLF/0lKtZOmOgYFMkI=
 ```
 
 The signature is over the ZIP's SHA-256 digest, not over the text of the ZIP.
-1.3.0's detached signature is attached as
-`SuperMarioWorld-PS5-1.3.0.zip.ed25519` (not `.zip.sig`). You can check a
+1.4.0's detached signature is attached as
+`SuperMarioWorld-PS5-1.4.0.zip.ed25519` (not `.zip.sig`). You can check a
 downloaded release yourself (the `.sha256` file is a quick checksum):
 
 ```sh
-openssl dgst -sha256 -binary SuperMarioWorld-PS5-1.3.0.zip > update.sha256
+openssl dgst -sha256 -binary SuperMarioWorld-PS5-1.4.0.zip > update.sha256
 openssl pkeyutl -verify -pubin -inkey docs/smw-update-key.pub -rawin \
-  -in update.sha256 -sigfile SuperMarioWorld-PS5-1.3.0.zip.ed25519
+  -in update.sha256 -sigfile SuperMarioWorld-PS5-1.4.0.zip.ed25519
 ```
 
 The `.zip.ed25519` name is intentional: the paused 1.2.0 updater expects
@@ -533,6 +538,7 @@ Save = L3+R3
 Load = L3+L2
 VolumeUp = L3+DpadUp
 VolumeDown = L3+DpadDown
+Menu = L3+Touchpad
 ```
 
 The **last** button named in a `+` combination is the trigger, so hold L3 and
@@ -541,11 +547,29 @@ hold L3 while pressing D-pad Up/Down for volume. Save/load use state slot 1.
 Before a load fires, the whole load combo must stay held for about 0.5 seconds;
 a quick L2+R2 tap does nothing. This also applies to an older `smw.ini` that
 still maps `Load = L2+R2`. Change these lines to use different controller
-combinations, or remove them.
+combinations, or remove them. The settings menu uses `Menu = L3+Touchpad`; its
+keyboard equivalent defaults to `Menu = M` under `[KeyMap]`. Older `smw.ini`
+files that have no `Menu` line get those defaults.
 
 `EnableGamepad1` and `EnableGamepad2` can be set to `false` to disable a
 controller slot. The PS5 media remote is filtered out; the DualSense is
 preferred for player 1.
+
+### In-game settings menu
+
+Open the menu with **L3+Touchpad** or **M**. The game and audio pause while it
+is open. Use D-pad (or arrow keys) to select a row, left/right (or A/D) or Cross
+(Enter) to change it, and Circle (Start/Escape) to save and close.
+
+- **CRT Filter:** Off, Scanlines, or Soft CRT (scanlines plus horizontal blend).
+- **Scanline Strength:** 0–100, in steps of 5.
+- **Rumble:** On or Off (the same as `[General] Rumble` in `smw.ini`).
+- **Aspect (next launch):** 16:9 or 4:3. It is written to `smw.ini` and takes
+  effect the next time the title starts.
+
+Changed settings are written back to `smw.ini` when the menu closes, so they
+survive a restart. The menu footer shows that auto-updates remain paused in this
+build.
 
 ### Display
 
@@ -558,6 +582,8 @@ ExtendedAspectRatio = 71
 - `0` = original 256×224 4:3 picture.
 - Hold L1+R1 during launch to flip the aspect for that run without editing the
   file.
+- The in-game settings menu can change the aspect for the next launch and
+  writes it to `smw.ini`.
 - `NoSpriteLimits = 1` is required for the wide-snes sprite range. Leave it at
   1 for the widescreen build.
 
@@ -572,6 +598,16 @@ This is the low-latency buffer used by the release. If audio crackles, set it
 to `1024` (or `2048`, the upstream default). `AudioFreq` can remain at the
 upstream value. The volume shortcuts are part of `[GamepadMap]`.
 
+### Rumble
+
+```ini
+[General]
+Rumble = 1
+```
+
+Rumble is on by default. Set `Rumble = 0` to disable it, or toggle it in the
+settings menu.
+
 ### CRT-style filter
 
 ```ini
@@ -584,7 +620,8 @@ ScanlineStrength = 45
   blend. `ScanlineStrength` is 0–100 and darkens alternate lines of the
   398×224 image before the 4K upscale.
 - This is a source-resolution effect in the PS5 presenter, not a GPU CRT
-  shader. It does not add curvature.
+  shader. It does not add curvature. Both the filter and strength can be
+  changed live from the settings menu.
 
 ### Experimental ROM hacks
 
@@ -604,8 +641,9 @@ can work. This is unsupported; other regions and code changes will not work.
 DisableFrameDelay = 1
 ```
 
-The Vulkan FIFO present paces the frame at the display's 59.94 Hz. There is no
-separate in-game settings menu; edit `smw.ini` and relaunch.
+The Vulkan FIFO present paces the frame at the display's 59.94 Hz. The in-game
+settings menu covers CRT filter, scanline strength, rumble and aspect ratio;
+other settings are edited in `smw.ini` and read at launch.
 
 ### Update checks
 
@@ -614,7 +652,7 @@ separate in-game settings menu; edit `smw.ini` and relaunch.
 DisableUpdateCheck = 1
 ```
 
-Auto-update downloads are paused in 1.3.0, so the title does not start its
+Auto-update downloads are paused in 1.4.0, so the title does not start its
 update check. This setting is kept for a later release; leave it at 1 for now.
 See [Updates and signing](#updates-and-signing).
 
@@ -632,7 +670,7 @@ See [Updates and signing](#updates-and-signing).
 - **Diagnostic snapshots:** The upstream snesrev self-check may write
   `saves/smw-bug-*.sav` if it sees a native/reference divergence. Those are
   diagnostics, not the normal save; `saves/smw.srm` is the game save.
-- **Updates:** Version 1.3.0 is a manual update; automatic download checks are
+- **Updates:** Version 1.4.0 is a manual update; automatic download checks are
   paused (see [Updates and signing](#updates-and-signing)). Replace the title
   files while keeping `rom/`, `saves/` and your `smw.ini`. If `smw_assets.dat`
   is absent, the title rebuilds it from the ROM on the next launch. Back up
@@ -699,8 +737,9 @@ See [Updates and signing](#updates-and-signing).
 
 **The rumble does not feel right**
 - Rumble currently fires only on landing and when Mario is hurt. It uses the
-  game's own flags and the player-1 controller. The strength/duration constants
-  are in `wide/src/main.c` for anyone building from source.
+  game's own flags and the player-1 controller. Toggle it off in the settings
+  menu (or set `[General] Rumble = 0`). The strength/duration constants are in
+  `wide/src/main.c` for anyone building from source.
 
 ## Technical notes
 
@@ -724,9 +763,9 @@ This is a native port, not an emulator.
   ROM's SHA-1 and assembles the asset file. The recipe contains no ROM or
   extracted game data; it only refers to ROM offsets and structural metadata.
 - **Signed updater (paused):** `ps5/ps5_update.c` contains the signed GitHub
-  updater introduced in 1.2.0, but 1.3.0 does not start it. Its signed-asset
+  updater introduced in 1.2.0, but 1.4.0 does not start it. Its signed-asset
   download could reset a console, so the title is published without the
-  `.zip.sig` asset that the 1.2.0 updater looks for; 1.3.0's detached signature
+  `.zip.sig` asset that the 1.2.0 updater looks for; 1.4.0's detached signature
   is `.zip.ed25519`. Re-enable only after the download path is validated and
   the updater expects the new suffix. The version is compiled from
   `ps5/version.txt`. The network code uses libcurl 8.18's static library,
@@ -741,9 +780,11 @@ This is a native port, not an emulator.
   `rush2-ps5-build` environment from public sources (PS5_Vulkan, the PS5
   payload SDK, PacBrew, Mesa/RADV and the PS5 homebrew toolchain). The build
   scripts are adapted from the Crimson Skies / JSRF / PS5_Burnout3 work.
-- **Save-state and volume shortcuts, rumble and the launch aspect combo** are
-  additions in this port (wide build). The save-state feature itself comes from
-  snesrev/smw.
+- **Save-state and volume shortcuts, rumble, the settings menu and the launch
+  aspect combo** are additions in this port (wide build). The settings menu
+  renders its own 5x7 overlay and writes changed CRT, scanline, rumble and
+  aspect values back to `smw.ini` when it closes; it does not replace the
+  game's file select. The save-state feature itself comes from snesrev/smw.
 
 ## Known limitations
 
@@ -769,16 +810,18 @@ This is a native port, not an emulator.
   remain in the game trees but are not part of this port's test coverage.
 - **Release installation requires a homebrew loader.** This is not a PSN
   package or a retail install; it is a folder under `/data/homebrew`.
-- **Auto-updates are paused in 1.3.0.** Version 1.2.0 introduced a signed
-  updater, but its signed-asset download could reset a console. Version 1.3.0
+- **Auto-updates are paused in 1.4.0.** Version 1.2.0 introduced a signed
+  updater, but its signed-asset download could reset a console. Version 1.4.0
   does not start the updater and deliberately has no `.zip.sig` asset; 1.2.0
-  clients and older test builds fail safely. Install 1.3.0 manually. The 1.3.0
+  clients and older test builds fail safely. Install 1.4.0 manually. The 1.4.0
   release remains Ed25519-signed with a `.zip.ed25519` file for manual
   verification.
 - **Hands-on feature verification.** The base 16:9 port, 4K/60 output,
   controller, audio, saves and on-console asset build were verified on
-  hardware. The newer rumble, shortcut and launch-combo additions are included
-  in the wide build; test them on your setup and report what you find.
+  hardware. The 1.4.0 settings menu was exercised in the host build: its 16:9
+  and 4:3 layouts, keyboard and controller paths, toggles and writing back to
+  `smw.ini`. The PS5 build compiles. No further console run was made because
+  updater testing was stopped to avoid console resets; report results.
 
 ## Build from source
 
@@ -882,7 +925,7 @@ gh release create v<version> releases/SuperMarioWorld-PS5-<version>.zip \
 file named `.zip.sig`: that is the name the paused 1.2.0 updater expects, and
 attaching it to a newer release would make old installs attempt the
 signed-asset download that can reset a console. Auto-update downloads remain
-paused in 1.3.0; the updater code needs the new suffix and direct validation
+paused in 1.4.0; the updater code needs the new suffix and direct validation
 before it is re-enabled.
 
 ## Repository layout
@@ -927,7 +970,7 @@ project.
   with curl. The `docker/` recipe follows the **Perfect Eye** PS5 build stack.
 - **Update signing.** The SMW update private key is kept off GitHub. Releases
   are signed over the ZIP's SHA-256 digest with Ed25519; the matching public
-  key is `docs/smw-update-key.pub`. 1.3.0 is published with a `.zip.ed25519`
+  key is `docs/smw-update-key.pub`. 1.4.0 is published with a `.zip.ed25519`
   signature and without `.zip.sig` because the 1.2.0 updater is paused. The
   format follows the same signed-release idea as the Frequency PS5 port.
 - **The PS5 payload SDK's platform layer is GPL-3.0.** The source in this
