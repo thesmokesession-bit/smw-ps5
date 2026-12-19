@@ -838,10 +838,12 @@ This is a native port, not an emulator.
   `.zip.ed25519` file.
 - **Hands-on feature verification.** The base 16:9 port, 4K/60 output,
   controller, audio, saves and on-console asset build were verified on
-  hardware. The 1.5.0 settings menu was exercised in the host build: its 16:9
-  and 4:3 layouts, keyboard and controller paths, toggles and writing back to
-  `smw.ini`. The PS5 build compiles. No further console run was made because
-  updater testing was stopped to avoid console resets; report results.
+  hardware. The settings menu was exercised in the host build: its 16:9 and
+  4:3 layouts, keyboard and controller paths, toggles and writing back to
+  `smw.ini`. The auto-updater was verified end to end on a PS5: a temporary
+  1.4.99 build downloaded and installed the live 1.5.0 release, passed the
+  signature check, sent the restart notification, and preserved `smw.ini`,
+  `rom/`, `saves/` and `smw_assets.dat`. Please report reproducible problems.
 
 ## Build from source
 
