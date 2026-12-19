@@ -438,10 +438,11 @@ static int Fetch(const char *url, const char *accept, Buffer *buffer,
       fprintf(stderr, "[SMW] update: %s: %lld bytes, %s (HTTP %ld)\n", host,
               (long long)got, curl_easy_strerror(result), status);
     }
-    /* A successful file download can make curl_easy_cleanup hang on the PS5.
-     * Leave that handle open until the title exits; one update per start. */
-    if (redirect || strcmp(host, "api.github.com") == 0)
-      curl_easy_cleanup(curl);
+    /* Never close an update handle on the PS5. curl_easy_cleanup can wait forever
+     * for an open TLS connection to say goodbye: Frequency leaves its final asset
+     * handles open, and Perfect Eye's updater never closes its shared handle.
+     * This updater runs once per launch, so the few handles live until the title
+     * exits. */
     curl_slist_free_all(resolve_list);
     curl_slist_free_all(headers);
     if (redirect)
