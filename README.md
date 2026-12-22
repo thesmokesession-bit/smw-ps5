@@ -30,7 +30,7 @@ only game artwork included.</b></p>
 |---|---|
 | Title | Super Mario World (USA) |
 | PS5 title ID | `PPSA99451` |
-| Current release | 1.5.0 |
+| Current release | 1.5.1 |
 | Output | 3840×2160 at 59.94 Hz on a 4K 60 Hz display |
 | Game frame | 398×224, 16:9 widescreen, no stretching |
 | Tested on | Jailbroken PS5, firmware 13.60 |
@@ -215,13 +215,13 @@ only game artwork included.</b></p>
 - The running game is not interrupted or relaunched. A PS5 notification says
   the update is ready; the new version runs the next time the title starts.
 - Turn the check off in the in-game settings menu (Auto-updates, next launch) or
-  set `[General] DisableUpdateCheck = 1` in `smw.ini`. It is on by default in
-  1.5.0. Configs carried over from 1.3.0/1.4.0 can still have it set to 1; turn
+  set `[General] DisableUpdateCheck = 1` in `smw.ini`. It is on by default.
+  Configs carried over from 1.3.0/1.4.0 can still have it set to 1; turn
   it on.
 - Version 1.5.0 is the first release with the fixed, re-enabled updater. The
   1.2.0 updater looks for the old `.zip.sig` name; new releases never publish
   that asset, so those old clients stop safely. Versions 1.3.0 and 1.4.0 had
-  automatic downloads disabled and need a manual install of 1.5.0. Only GitHub
+  automatic downloads disabled and need a manual install of 1.5.1. Only GitHub
   releases that attach both the ZIP and `.zip.ed25519` are offered.
 
 ### Packaging and game data
@@ -282,15 +282,15 @@ contain a `.pkg`; it is a homebrew title folder that you copy to the console.
 
 The latest signed build is attached to the
 [latest release](https://github.com/thesmokesession-bit/smw-ps5/releases/latest).
-At the time of writing it is version 1.5.0.
+At the time of writing it is version 1.5.1.
 
 ### 1. Download and verify
 
 Download these files from the release page:
 
-- `SuperMarioWorld-PS5-1.5.0.zip`
-- `SuperMarioWorld-PS5-1.5.0.zip.sha256`
-- `SuperMarioWorld-PS5-1.5.0.zip.ed25519` — detached Ed25519 signature over the
+- `SuperMarioWorld-PS5-1.5.1.zip`
+- `SuperMarioWorld-PS5-1.5.1.zip.sha256`
+- `SuperMarioWorld-PS5-1.5.1.zip.ed25519` — detached Ed25519 signature over the
   ZIP's SHA-256 digest for manual verification (not needed for a manual install)
 
 A manual install only needs the ZIP. New releases use the `.zip.ed25519`
@@ -301,10 +301,10 @@ safely.
 Verify the zip (optional but recommended). On macOS:
 
 ```sh
-shasum -a 256 -c SuperMarioWorld-PS5-1.5.0.zip.sha256
+shasum -a 256 -c SuperMarioWorld-PS5-1.5.1.zip.sha256
 ```
 
-On Linux, use `sha256sum -c SuperMarioWorld-PS5-1.5.0.zip.sha256` instead.
+On Linux, use `sha256sum -c SuperMarioWorld-PS5-1.5.1.zip.sha256` instead.
 
 ### 2. Unzip
 
@@ -401,44 +401,45 @@ logs the reason. Put your US ROM in `rom/` and launch again.
 
 ### 6. Updates
 
-Version 1.5.0 has the fixed, re-enabled signed GitHub updater. At each start the
+Version 1.5.1 has the fixed, re-enabled signed GitHub updater. At each start the
 title checks for a newer published release; if found, it downloads and verifies
 the release ZIP and installs it for the next start. `smw.ini`, `rom/`,
 `saves/`, `smw_assets.dat` and logs are preserved. A PS5 notification tells you
 when it is ready; close and start the title again. Updates are not applied to
 the running game.
 
-Install 1.5.0 once by hand if you are on 1.1.1, 1.2.0, 1.3.0 or 1.4.0: replace
+Install 1.5.1 once by hand if you are on 1.1.1, 1.2.0, 1.3.0 or 1.4.0: replace
 the title files while preserving `rom/`, `saves/`, and preferably your
 `smw.ini`. The release does not include `smw_assets.dat`; if it is absent after
 an update, the title rebuilds it from your ROM on the next launch. Back up
 `saves/` first. If your old `smw.ini` came from 1.3.0 or 1.4.0, it may still have
 `DisableUpdateCheck = 1`; turn Auto-updates On in the settings menu or change it
-to 0. Version 1.5.0 does not publish `.zip.sig`, so the old 1.2.0 updater fails
+to 0. Version 1.5.1 does not publish `.zip.sig`, so the old 1.2.0 updater fails
 safely; do not rename `.zip.ed25519` to `.zip.sig`.
 
 To uninstall, remove `/data/homebrew/PPSA99451` with your loader/FTP client.
 Back up `saves/` first if you may return to the game. Save data is inside the
 title folder and is removed with it.
 
-The home-screen tile uses `sce_sys/icon0.png` (512×512 PNG). The repository and
-release include the project's icon; to use a different one, replace that file
-and re-register the title. If the tile icon is stale after replacing the title
-folder, re-register/refresh the homebrew list.
+The home-screen tile uses `sce_sys/icon0.png` (512×512 PNG). Version 1.5.1 ships
+the new tile. The auto-update replaces the title-folder copy, but the PS5 can
+keep a cached home-screen icon until the title is registered again;
+re-register/refresh the homebrew list (or reinstall) to make the new tile
+appear. To use a different icon, replace that file and re-register.
 
 ## Updates and signing
 
-**Auto-updates are active in 1.5.0.** At each start the title asks GitHub for
+**Auto-updates are active since 1.5.0.** At each start the title asks GitHub for
 the latest published release. If it is newer, it downloads the release ZIP and
 its `.zip.ed25519` signature in the background, verifies the Ed25519 signature,
 and installs the title files for the next launch; `smw.ini`, `rom/`, `saves/`,
 `smw_assets.dat` and logs are preserved. Version 1.5.0 is the first release
 with the fixed updater re-enabled. Versions 1.3.0 and 1.4.0 had automatic
-downloads paused and need a manual install of 1.5.0. The 1.2.0 updater expects
+downloads paused and need a manual install of 1.5.1. The 1.2.0 updater expects
 the old `.zip.sig` asset; new releases never publish it, so those old clients
 stop safely.
 
-The 1.5.0 release deliberately has **no** `SuperMarioWorld-PS5-1.5.0.zip.sig`
+The 1.5.1 release deliberately has **no** `SuperMarioWorld-PS5-1.5.1.zip.sig`
 asset. Do not upload or rename a signature to `.zip.sig`. A config carried over
 from 1.3.0/1.4.0 can still have `DisableUpdateCheck = 1`; turn Auto-updates On
 in the in-game settings menu (it takes effect next launch) or change it to 0.
@@ -454,14 +455,14 @@ MCowBQYDK2VwAyEAUvkR94J9TPdUx9prcZYPYow2BxLF/0lKtZOmOgYFMkI=
 ```
 
 The signature is over the ZIP's SHA-256 digest, not over the text of the ZIP.
-1.5.0's detached signature is attached as
-`SuperMarioWorld-PS5-1.5.0.zip.ed25519` (not `.zip.sig`). You can check a
+1.5.1's detached signature is attached as
+`SuperMarioWorld-PS5-1.5.1.zip.ed25519` (not `.zip.sig`). You can check a
 downloaded release yourself (the `.sha256` file is a quick checksum):
 
 ```sh
-openssl dgst -sha256 -binary SuperMarioWorld-PS5-1.5.0.zip > update.sha256
+openssl dgst -sha256 -binary SuperMarioWorld-PS5-1.5.1.zip > update.sha256
 openssl pkeyutl -verify -pubin -inkey docs/smw-update-key.pub -rawin \
-  -in update.sha256 -sigfile SuperMarioWorld-PS5-1.5.0.zip.ed25519
+  -in update.sha256 -sigfile SuperMarioWorld-PS5-1.5.1.zip.ed25519
 ```
 
 The `.zip.ed25519` name is intentional: old 1.2.0 clients expect `.zip.sig`, and
@@ -689,7 +690,7 @@ to 0 or use the menu. See [Updates and signing](#updates-and-signing).
   `saves/`, `smw_assets.dat` and logs are preserved. Turn the check off in the
   settings menu or with `DisableUpdateCheck = 1`; see
   [Updates and signing](#updates-and-signing). If you are on 1.2.0, 1.3.0 or
-  1.4.0, install 1.5.0 manually first: replace the title files while keeping
+  1.4.0, install 1.5.1 manually first: replace the title files while keeping
   `rom/`, `saves/` and your `smw.ini`. If `smw_assets.dat` is absent, the title
   rebuilds it from the ROM on the next launch. Back up `saves/` first. Do not
   rename `.zip.ed25519` to `.zip.sig`.
@@ -830,11 +831,11 @@ This is a native port, not an emulator.
   remain in the game trees but are not part of this port's test coverage.
 - **Release installation requires a homebrew loader.** This is not a PSN
   package or a retail install; it is a folder under `/data/homebrew`.
-- **Auto-updates need a manual bridge to 1.5.0.** Versions 1.2.0, 1.3.0 and
+- **Auto-updates need a manual bridge to 1.5.1.** Versions 1.2.0, 1.3.0 and
   1.4.0 do not update themselves safely: 1.2.0 expects the old `.zip.sig` asset
   (never published for new releases), and 1.3.0/1.4.0 had automatic downloads
-  paused. Install 1.5.0 manually once; later releases use `.zip.ed25519` and
-  update automatically. The 1.5.0 release is Ed25519-signed with a
+  paused. Install 1.5.1 manually once; later releases use `.zip.ed25519` and
+  update automatically. The 1.5.1 release is Ed25519-signed with a
   `.zip.ed25519` file.
 - **Hands-on feature verification.** The base 16:9 port, 4K/60 output,
   controller, audio, saves and on-console asset build were verified on
