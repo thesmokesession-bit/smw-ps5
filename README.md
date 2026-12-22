@@ -845,8 +845,10 @@ This is a native port, not an emulator.
   1.4.99 build downloaded and installed the live 1.5.0 release, passed the
   signature check, sent the restart notification, and preserved `smw.ini`,
   `rom/`, `saves/` and `smw_assets.dat`. After a close and restart, the title
-  reported 1.5.0 and its update check found 1.5.0 the latest. Please report
-  reproducible problems.
+  reported 1.5.0 and its update check found 1.5.0 the latest. The 1.5.1 tile was
+  installed in the title folder and the cached PS5 home-screen icon, then the
+  title was re-registered; the installed eboot matches the signed 1.5.1 build
+  and app metadata reports `01.005.100`. Please report reproducible problems.
 
 ## Build from source
 
