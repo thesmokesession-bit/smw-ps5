@@ -753,6 +753,13 @@ to 0 or use the menu. See [Updates and signing](#updates-and-signing).
   it (back it up first) and relaunch to rebuild from the ROM.
 - If no ROM is present when you delete it, copy the ROM back before launching.
 
+**Gameplay runs too fast while audio plays at normal speed**
+- Close the game and open `smw.ini` in the title folder. Under `[General]`,
+  change `DisableFrameDelay = 1` to `DisableFrameDelay = 0`. Save the file
+  and relaunch the game. This enables the built-in 60 fps limiter.
+- This restored normal speed in v1.7.0 on an original PS5 (Fat) running
+  firmware 14.00. If it does not help, restore the value to `1` and relaunch.
+
 **Audio crackles**
 - Raise `AudioSamples` in `smw.ini` from `512` to `1024` (or `2048`) and
   relaunch.
