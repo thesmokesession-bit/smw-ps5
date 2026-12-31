@@ -83,6 +83,9 @@ int smw_vk_present_init(SmwVk *v, uint32_t want_hz, uint32_t want_w, uint32_t wa
   if (vkGetDisplayModePropertiesKHR(phys, disp, &nm, mp) < 0 || !nm) {
     fprintf(stderr, "[SMW-VK] no display modes\n"); return -1;
   }
+  v->has_high_refresh = 0;
+  for (uint32_t i = 0; i < nm; i++)
+    if (mp[i].parameters.refreshRate > 61000) { v->has_high_refresh = 1; break; }
   if (!want_w || !want_h) { want_w = 3840; want_h = 2160; }
   fprintf(stderr, "[SMW-VK] display modes (%u):", nm);
   for (uint32_t i = 0; i < nm; i++)

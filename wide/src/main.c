@@ -640,8 +640,8 @@ static bool Ps5Renderer_Init(SDL_Window *window) {
     fprintf(stderr, "[SMW] Vulkan presenter init failed\n");
     return false;
   }
-  if (g_ps5_vk.refresh_mhz > 61000)
-    fprintf(stderr, "[SMW] display is %u.%03u Hz; the game loop is paced to 60 fps\n",
+  if (g_ps5_vk.refresh_mhz > 61000 || g_ps5_vk.has_high_refresh)
+    fprintf(stderr, "[SMW] display offers >60 Hz modes (selected %u.%03u Hz); the game loop is paced to 60 fps\n",
             g_ps5_vk.refresh_mhz / 1000, g_ps5_vk.refresh_mhz % 1000);
   return true;
 }
@@ -1030,9 +1030,12 @@ error_reading:;
 
   bool running = true;
 #ifdef __PROSPERO__
-  // A 120 Hz-only display mode must not run the game at double speed.  If the
-  // presenter ended up on a mode faster than 60 Hz, the loop below paces it.
-  const bool force_60 = g_ps5_vk.refresh_mhz > 61000;
+  // The SNES cadence is 60 Hz.  A console that exposes 120 Hz modes can select
+  // a 59.94 Hz display mode and still present at ~120 Hz; relying on the
+  // selected mode alone let the game run at double speed.  If any >60 Hz mode
+  // is offered, pace the loop explicitly.  The delay below uses the same
+  // target-timeline pacing as the PC build's default 60 fps loop.
+  const bool force_60 = g_ps5_vk.refresh_mhz > 61000 || g_ps5_vk.has_high_refresh;
 #else
   const bool force_60 = false;
 #endif

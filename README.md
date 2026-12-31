@@ -31,7 +31,7 @@ background are the only game artwork included.</b></p>
 |---|---|
 | Title | Super Mario World (USA) |
 | PS5 title ID | `PPSA99451` |
-| Current release | 1.7.0 |
+| Current release | 1.7.1 |
 | Output | 3840×2160 at 59.94 Hz on a 4K 60 Hz display |
 | Game frame | 398×224, 16:9 widescreen, no stretching |
 | Tested on | Jailbroken PS5, firmware 13.60 |
@@ -106,9 +106,11 @@ background are the only game artwork included.</b></p>
 - The picture is the game's 398×224 frame scaled to 4K; it is not newly drawn
   4K artwork. Scaling is nearest-neighbor so pixel art stays sharp.
 - **60 fps is the target.** The presenter requests a 59.94 Hz mode at
-  3840×2160, 2560×1440 or 1920×1080. If a display offers only a 120 Hz mode, the
-  game loop is paced to 60 fps so the game does not run at double speed. 120 fps
-  itself is not implemented.
+  3840×2160, 2560×1440 or 1920×1080. When the console exposes any mode above
+  60 Hz, the game loop applies its own 60 fps pacing even if it selected a
+  59.94 Hz mode. Some 120 Hz-capable configurations presented at ~120 Hz
+  anyway and ran the game at double speed; 1.7.1 fixes that. 120 fps itself is
+  not implemented.
 
 ### 16:9 widescreen without stretching
 
@@ -227,7 +229,7 @@ background are the only game artwork included.</b></p>
 - Version 1.5.0 is the first release with the fixed, re-enabled updater. The
   1.2.0 updater looks for the old `.zip.sig` name; new releases never publish
   that asset, so those old clients stop safely. Versions 1.3.0 and 1.4.0 had
-  automatic downloads disabled and need a manual install of 1.7.0. Only GitHub
+  automatic downloads disabled and need a manual install of 1.7.1. Only GitHub
   releases that attach both the ZIP and `.zip.ed25519` are offered.
 
 ### Packaging and game data
@@ -289,15 +291,15 @@ to the console.
 
 The latest signed build is attached to the
 [latest release](https://github.com/thesmokesession-bit/smw-ps5/releases/latest).
-At the time of writing it is version 1.7.0.
+At the time of writing it is version 1.7.1.
 
 ### 1. Download and verify
 
 Download these files from the release page:
 
-- `SuperMarioWorld-PS5-1.7.0.zip`
-- `SuperMarioWorld-PS5-1.7.0.zip.sha256`
-- `SuperMarioWorld-PS5-1.7.0.zip.ed25519` — detached Ed25519 signature over the
+- `SuperMarioWorld-PS5-1.7.1.zip`
+- `SuperMarioWorld-PS5-1.7.1.zip.sha256`
+- `SuperMarioWorld-PS5-1.7.1.zip.ed25519` — detached Ed25519 signature over the
   ZIP's SHA-256 digest for manual verification (not needed for a manual install)
 
 A manual install only needs the ZIP. New releases use the `.zip.ed25519`
@@ -308,10 +310,10 @@ safely.
 Verify the zip (optional but recommended). On macOS:
 
 ```sh
-shasum -a 256 -c SuperMarioWorld-PS5-1.7.0.zip.sha256
+shasum -a 256 -c SuperMarioWorld-PS5-1.7.1.zip.sha256
 ```
 
-On Linux, use `sha256sum -c SuperMarioWorld-PS5-1.7.0.zip.sha256` instead.
+On Linux, use `sha256sum -c SuperMarioWorld-PS5-1.7.1.zip.sha256` instead.
 
 ### 2. Unzip
 
@@ -410,20 +412,20 @@ logs the reason. Put your US ROM in `rom/` and launch again.
 
 ### 6. Updates
 
-Version 1.7.0 has the fixed, re-enabled signed GitHub updater. At each start the
+Version 1.7.1 has the fixed, re-enabled signed GitHub updater. At each start the
 title checks for a newer published release; if found, it downloads and verifies
 the release ZIP and installs it for the next start. `smw.ini`, `rom/`,
 `saves/`, `smw_assets.dat` and logs are preserved. A PS5 notification tells you
 when it is ready; close and start the title again. Updates are not applied to
 the running game.
 
-Install 1.7.0 once by hand if you are on 1.1.1, 1.2.0, 1.3.0 or 1.4.0: replace
+Install 1.7.1 once by hand if you are on 1.1.1, 1.2.0, 1.3.0 or 1.4.0: replace
 the title files while preserving `rom/`, `saves/`, and preferably your
 `smw.ini`. The release does not include `smw_assets.dat`; if it is absent after
 an update, the title rebuilds it from your ROM on the next launch. Back up
 `saves/` first. If your old `smw.ini` came from 1.3.0 or 1.4.0, it may still have
 `DisableUpdateCheck = 1`; turn Auto-updates On in the settings menu or change it
-to 0. Version 1.7.0 does not publish `.zip.sig`, so the old 1.2.0 updater fails
+to 0. Version 1.7.1 does not publish `.zip.sig`, so the old 1.2.0 updater fails
 safely; do not rename `.zip.ed25519` to `.zip.sig`.
 
 To uninstall, remove `/data/homebrew/PPSA99451` with your loader/FTP client.
@@ -449,11 +451,11 @@ its `.zip.ed25519` signature in the background, verifies the Ed25519 signature,
 and installs the title files for the next launch; `smw.ini`, `rom/`, `saves/`,
 `smw_assets.dat` and logs are preserved. Version 1.5.0 is the first release
 with the fixed updater re-enabled. Versions 1.3.0 and 1.4.0 had automatic
-downloads paused and need a manual install of 1.7.0. The 1.2.0 updater expects
+downloads paused and need a manual install of 1.7.1. The 1.2.0 updater expects
 the old `.zip.sig` asset; new releases never publish it, so those old clients
 stop safely.
 
-The 1.7.0 release deliberately has **no** `SuperMarioWorld-PS5-1.7.0.zip.sig`
+The 1.7.1 release deliberately has **no** `SuperMarioWorld-PS5-1.7.1.zip.sig`
 asset. Do not upload or rename a signature to `.zip.sig`. A config carried over
 from 1.3.0/1.4.0 can still have `DisableUpdateCheck = 1`; turn Auto-updates On
 in the in-game settings menu (it takes effect next launch) or change it to 0.
@@ -469,14 +471,14 @@ MCowBQYDK2VwAyEAUvkR94J9TPdUx9prcZYPYow2BxLF/0lKtZOmOgYFMkI=
 ```
 
 The signature is over the ZIP's SHA-256 digest, not over the text of the ZIP.
-1.7.0's detached signature is attached as
-`SuperMarioWorld-PS5-1.7.0.zip.ed25519` (not `.zip.sig`). You can check a
+1.7.1's detached signature is attached as
+`SuperMarioWorld-PS5-1.7.1.zip.ed25519` (not `.zip.sig`). You can check a
 downloaded release yourself (the `.sha256` file is a quick checksum):
 
 ```sh
-openssl dgst -sha256 -binary SuperMarioWorld-PS5-1.7.0.zip > update.sha256
+openssl dgst -sha256 -binary SuperMarioWorld-PS5-1.7.1.zip > update.sha256
 openssl pkeyutl -verify -pubin -inkey docs/smw-update-key.pub -rawin \
-  -in update.sha256 -sigfile SuperMarioWorld-PS5-1.7.0.zip.ed25519
+  -in update.sha256 -sigfile SuperMarioWorld-PS5-1.7.1.zip.ed25519
 ```
 
 The `.zip.ed25519` name is intentional: old 1.2.0 clients expect `.zip.sig`, and
@@ -675,9 +677,16 @@ can work. This is unsupported; other regions and code changes will not work.
 DisableFrameDelay = 1
 ```
 
-The Vulkan FIFO present paces the frame at the display's 59.94 Hz. The in-game
-settings menu covers CRT filter, scanline strength, rumble, auto-updates and
-aspect ratio; other settings are edited in `smw.ini` and read at launch.
+On a 60 Hz-only display, the Vulkan FIFO present paces the frame at 59.94 Hz.
+If the console exposes any >60 Hz modes, the game loop adds the same
+target-timeline 60 fps pacing used by the PC build when `DisableFrameDelay = 0`.
+This is required even when the selected mode is 59.94 Hz: such configurations
+could present at ~120 Hz and run the game at double speed. 60 fps is the SNES
+cadence and the cap; there is no 120 fps mode or normal-speed setting.
+
+The in-game settings menu covers CRT filter, scanline strength, rumble,
+auto-updates and aspect ratio; other settings are edited in `smw.ini` and read
+at launch.
 
 ### Update checks
 
@@ -710,7 +719,7 @@ to 0 or use the menu. See [Updates and signing](#updates-and-signing).
   `saves/`, `smw_assets.dat` and logs are preserved. Turn the check off in the
   settings menu or with `DisableUpdateCheck = 1`; see
   [Updates and signing](#updates-and-signing). If you are on 1.2.0, 1.3.0 or
-  1.4.0, install 1.7.0 manually first: replace the title files while keeping
+  1.4.0, install 1.7.1 manually first: replace the title files while keeping
   `rom/`, `saves/` and your `smw.ini`. If `smw_assets.dat` is absent, the title
   rebuilds it from the ROM on the next launch. Back up `saves/` first. Do not
   rename `.zip.ed25519` to `.zip.sig`.
@@ -780,8 +789,16 @@ to 0 or use the menu. See [Updates and signing](#updates-and-signing).
   permanent.
 
 **I need 120 fps / 4K120**
-- Not implemented. The game and port target 60 fps, and the tested display and
-  console mode are 59.94 Hz. See [Known limitations](#known-limitations).
+- Not implemented. The game and port target 60 fps. On a 120 Hz-capable setup,
+  the title automatically paces the game to 60 fps; it is not a missing speed
+  setting. See [Known limitations](#known-limitations).
+
+**The game runs too fast on a 120 Hz TV**
+- Fixed in 1.7.1. The title previously relied on the selected 59.94 Hz mode to
+  pace the game, but some 120 Hz-capable configurations presented at ~120 Hz
+  anyway. It now applies explicit 60 fps pacing whenever any >60 Hz mode is
+  offered. Update to 1.7.1; no speed setting is needed because 60 fps is the
+  SNES cadence.
 
 **The rumble does not feel right**
 - Rumble currently fires only on landing and when Mario is hurt. It uses the
@@ -839,8 +856,9 @@ This is a native port, not an emulator.
 
 ## Known limitations
 
-- **No 120 fps mode.** 60 fps is the cap. A 120 Hz-only display mode is paced to
-  60 fps so the game does not run at double speed; 120 fps is not implemented.
+- **No 120 fps mode.** 60 fps is the cap. On a console exposing 120 Hz modes,
+  the game loop explicitly paces to 60 fps (fixed in 1.7.1); 120 fps is not
+  implemented.
 - **ROM hacks are experimental and limited.** The default requires the US ROM
   SHA-1. With `AllowRomHacks = 1`, a 512 KiB US-base hack can be tried by the
   same vanilla-layout extractor; hacks that change game code or use a different
@@ -861,11 +879,11 @@ This is a native port, not an emulator.
   remain in the game trees but are not part of this port's test coverage.
 - **Release installation requires a homebrew loader.** This is not a PSN
   package or a retail install; it is a folder under `/data/homebrew`.
-- **Auto-updates need a manual bridge to 1.7.0.** Versions 1.2.0, 1.3.0 and
+- **Auto-updates need a manual bridge to 1.7.1.** Versions 1.2.0, 1.3.0 and
   1.4.0 do not update themselves safely: 1.2.0 expects the old `.zip.sig` asset
   (never published for new releases), and 1.3.0/1.4.0 had automatic downloads
-  paused. Install 1.7.0 manually once; later releases use `.zip.ed25519` and
-  update automatically. The 1.7.0 release is Ed25519-signed with a
+  paused. Install 1.7.1 manually once; later releases use `.zip.ed25519` and
+  update automatically. The 1.7.1 release is Ed25519-signed with a
   `.zip.ed25519` file.
 - **Hands-on feature verification.** The base 16:9 port, 4K/60 output,
   controller, audio, saves and on-console asset build were verified on
@@ -886,7 +904,10 @@ This is a native port, not an emulator.
   1.7.0, the 4K `pic0.dds`/`pic1.dds` art was installed in
   `/user/appmeta/PPSA99451` and the title was re-registered; the 1.7.0 title
   then booted at 3840x2160/59.940 Hz (60.54 fps) and its log reported
-  `launch picture hidden (0x0)`. Please report reproducible problems.
+  `launch picture hidden (0x0)`. The 1.7.1 high-refresh pacing fix was compiled
+  and timing-simulated (119.88 Hz present -> 60 game loops/s with the fallback);
+  the base PS5 was powered off when 1.7.1 was released, so the patch itself has
+  not had a 1.7.1 hardware run. Please report reproducible problems.
 
 ## Build from source
 

@@ -10,6 +10,7 @@ typedef struct SmwVk {
   void *images[8]; void *done[8]; void *acquired; void *fence; void *cmd; void *pool;
   void *src_img, *src_mem, *staging_buf, *staging_mem;
   uint32_t family, n_images, format, extent_w, extent_h, refresh_mhz;
+  uint32_t has_high_refresh;  /* any offered mode is above 60 Hz */
   uint32_t max_w, max_h, staging_size;
   int ready;
   uint32_t last_result;

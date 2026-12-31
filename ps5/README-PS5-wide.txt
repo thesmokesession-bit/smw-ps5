@@ -1,4 +1,4 @@
-Super Mario World - native PS5 port (PPSA99451) - version 1.7.0
+Super Mario World - native PS5 port (PPSA99451) - version 1.7.1
 ================================================================
 
 A native C port of Super Mario World (snesrev/smw) with the wide-snes 16:9
@@ -16,8 +16,8 @@ FEATURES
     snesrev/smw C reimplementation compiled for PS5.
   - 4K output at 60 fps: 3840x2160 at 59.94 Hz (VK_KHR_display), with the
     398x224 frame nearest-neighbor scaled to 4K. 60 fps is the target; 120 fps
-    is not implemented. The presenter asks for a 59.94 Hz mode; if a display
-    offers only 120 Hz, the game loop is paced to 60 fps.
+    is not implemented. The presenter asks for a 59.94 Hz mode; if the console
+    exposes any >60 Hz mode, the game loop applies explicit 60 fps pacing.
   - 16:9 widescreen without stretching: 398x224 instead of 256x224 (+71 pixels
     per side), showing more of the level. Title, overworld and levels are
     widescreen; the in-level status bar is anchored to the corners.
@@ -73,7 +73,7 @@ UPDATES AND SIGNING
   Auto-updates are on by default; the settings menu has an Auto-updates switch
   (next launch), or set [General] DisableUpdateCheck = 0/1 in smw.ini.
   Version 1.5.0 is the first release with the fixed updater re-enabled.
-  Versions 1.2.0, 1.3.0 and 1.4.0 need a manual install of 1.7.0. The 1.2.0
+  Versions 1.2.0, 1.3.0 and 1.4.0 need a manual install of 1.7.1. The 1.2.0
   updater looks for the old .zip.sig asset; new releases never publish it, so
   it stops safely. Versions 1.3.0/1.4.0 had automatic downloads paused.
   A config carried over from 1.3.0/1.4.0 may still say DisableUpdateCheck = 1;
@@ -83,8 +83,8 @@ UPDATES AND SIGNING
   but the PS5 can cache home-screen art; re-register the title after updating to
   refresh the tile and background. The title hides the launch splash after its
   first frame so pic1.dds does not stay over the game.
-  The release is signed with Ed25519; 1.7.0's detached signature is
-  SuperMarioWorld-PS5-1.7.0.zip.ed25519 (not .zip.sig), checked against
+  The release is signed with Ed25519; 1.7.1's detached signature is
+  SuperMarioWorld-PS5-1.7.1.zip.ed25519 (not .zip.sig), checked against
   docs/smw-update-key.pub. The updater leaves its curl handles open because
   curl_easy_cleanup can wait forever on a PS5 TLS connection (the Frequency and
   Perfect Eye PS5 updaters use the same rule).
@@ -111,7 +111,7 @@ REQUIREMENTS
 FILES IN THIS FOLDER
   eboot.bin            the signed PS5 title
   cacert.pem           CA bundle for the updater's HTTPS connection
-  sce_sys/param.json   title metadata (title id PPSA99451, version 1.7.0)
+  sce_sys/param.json   title metadata (title id PPSA99451, version 1.7.1)
   sce_sys/icon0.png    home-screen icon
   sce_sys/pic0.dds     home-screen selection background (3840x2160 BC7)
   sce_sys/pic1.dds     launch/loading background (3840x2160 BC7)
@@ -143,7 +143,7 @@ INSTALL
      can be removed after the first build, or kept so the title can rebuild.
      To force a rebuild, delete smw_assets.dat and launch again. If no ROM is
      present when you delete it, put the ROM back before launching.
-  6. To update from 1.1.1, 1.2.0, 1.3.0 or 1.4.0, install 1.7.0 by hand:
+  6. To update from 1.1.1, 1.2.0, 1.3.0 or 1.4.0, install 1.7.1 by hand:
      replace the title files but keep rom/ and saves/. The release does not
      include smw_assets.dat, so the next launch can rebuild it from your ROM.
      Back up saves/ first. After that, 1.5.0 and later check GitHub at each start and
@@ -187,7 +187,7 @@ CONFIGURATION (smw.ini)
   [Graphics] CrtFilter = 0             0 off; 1 scanlines; 2 scanlines + soft blend
   [Graphics] ScanlineStrength = 45     0..100 darkening of alternate lines
   [Sound]    AudioSamples = 512         low latency; use 1024/2048 if crackling
-  [General]  DisableFrameDelay = 1      Vulkan FIFO paces the frame
+  [General]  DisableFrameDelay = 1      FIFO at 60 Hz; high-refresh auto-paced
   [General]  DisableUpdateCheck = 0     0 = check at each start; 1 = off
   [General]  AllowRomHacks = 0          experimental non-vanilla asset build
   [General]  Rumble = 1                 controller rumble; toggle in the menu
@@ -203,8 +203,10 @@ CONFIGURATION (smw.ini)
 DISPLAY
   The title offers VK_KHR_display modes at 3840x2160, 2560x1440 and 1920x1080
   at 59.94 Hz on the tested console. It selects 3840x2160 when available and
-  asks for 60 Hz; a 120 Hz-only mode is paced to 60 fps so the game does not run
-  at double speed. The target is 4K/60; 120 Hz is not implemented. The 398x224
+  asks for 60 Hz. If the console exposes any >60 Hz mode, the game loop applies
+  explicit 60 fps pacing, because some 120 Hz-capable configurations presented
+  at ~120 Hz while a 59.94 Hz mode was selected. The target is 4K/60; 120 Hz is
+  not implemented. The 398x224
   game frame is scaled to the output with nearest-neighbor filtering; it is
   not native 4K artwork. CrtFilter optionally adds scanlines/soft blending
   before that upscale.
@@ -224,6 +226,7 @@ SAVES AND LOGS
 
 KNOWN LIMITATIONS
   - No 120 fps / 4K120 mode; 60 fps is the cap, including on 120 Hz displays.
+    The loop explicitly applies 60 fps pacing whenever any >60 Hz mode is offered.
   - US ROM default; experimental ROM-hack extraction is opt-in with
     AllowRomHacks = 1 and only works for hacks that keep the vanilla asset
     layout. Other regions and modified game code are not supported.
@@ -235,10 +238,10 @@ KNOWN LIMITATIONS
     built; progress is in smw.log.
   - Widescreen coverage is the wide-snes implementation and not every rare
     visual edge case has been play-tested; report reproducible issues.
-  - Auto-updates need a manual bridge to 1.7.0. Versions 1.2.0, 1.3.0 and
+  - Auto-updates need a manual bridge to 1.7.1. Versions 1.2.0, 1.3.0 and
     1.4.0 do not update themselves safely: 1.2.0 expects the old .zip.sig
     (never published for new releases), and 1.3.0/1.4.0 had automatic downloads
-    paused. Install 1.7.0 manually; later releases use .zip.ed25519 and update
+    paused. Install 1.7.1 manually; later releases use .zip.ed25519 and update
     themselves.
   - A homebrew loader is required; this is not a retail/PKG install.
 
